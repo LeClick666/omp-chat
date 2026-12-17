@@ -1,0 +1,41 @@
+{
+  "name": "omp-web",
+  "version": "0.1.0",
+  "description": "Local desktop chat for OMP Web with live tasks, interactive questions and a prompt queue.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LeClick666/omp-chat.git"
+  },
+  "homepage": "https://github.com/LeClick666/omp-chat#readme",
+  "bugs": "https://github.com/LeClick666/omp-chat/issues",
+  "ompRepository": "LeClick666/omp-chat",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "vite build && vite preview --open",
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "emoji-datasource-apple": "16.0.0",
+    "fflate": "0.8.4",
+    "highlight.js": "^11.11.1",
+    "katex": "^0.16.22",
+    "preact": "^10.27.2",
+    "react-markdown": "^10.1.0",
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
+    "zustand": "^5.0.9"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^22.15.30",
+    "sass": "^1.90.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.2"
+  }
+}

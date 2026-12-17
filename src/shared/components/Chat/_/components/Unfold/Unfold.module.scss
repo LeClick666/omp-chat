@@ -1,0 +1,21 @@
+.fold {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr;
+    width: 100%;
+    overflow: clip;
+    > div { min-height: 0; display: flow-root; }
+
+    @media (prefers-reduced-motion: no-preference) {
+        transition: grid-template-rows .16s cubic-bezier(.22, .7, .25, 1), opacity .16s ease-out;
+        &[aria-hidden='true'] {
+            transition-duration: .12s;
+            grid-template-rows: 0fr;
+            opacity: 0;
+        }
+        @starting-style {
+            grid-template-rows: 0fr;
+            opacity: 0;
+        }
+    }
+}

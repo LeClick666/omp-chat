@@ -1,0 +1,7 @@
+// Match native controls and light-dark() colors to the app theme, including
+// an explicit override when it differs from the device's appearance.
+@mixin chat-scheme {
+    color-scheme: light dark;
+    :global(.theme-light) & { color-scheme: light; }
+    :global(.theme-dark) &, :global(.theme-oled) & { color-scheme: dark; }
+}

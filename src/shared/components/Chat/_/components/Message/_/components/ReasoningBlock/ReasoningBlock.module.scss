@@ -1,0 +1,76 @@
+.reasoningSection {
+    width: var(--wrapper-width);
+    color: var(--text-second-color);
+    font-size: 14px;
+}
+
+.reasoningToggle, .more {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    color: inherit;
+    font-size: inherit;
+    &:hover, &:focus-visible { background: var(--item-hover-color); color: var(--text-color); }
+}
+
+.reasoningToggle {
+    margin-left: -12px;
+    font-weight: 500;
+    span {
+        min-width: 22px;
+        padding: 4px 6px;
+        border-radius: 12px;
+        background: var(--item-active-color);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+    }
+    svg:last-child { opacity: .7; }
+    &[aria-expanded='true'] svg:last-child { transform: rotate(180deg); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .reasoningToggle svg:last-child { transition: transform .16s ease; }
+    .reasoningSection[data-live] {
+        .reasoningToggle, .reasoningItems > * {
+            animation: stepIn .14s ease-out;
+            transform-origin: top;
+        }
+    }
+}
+
+@keyframes stepIn {
+    from { opacity: 0; transform: translateY(-4px) scaleY(.92); }
+}
+
+.reasoningItems {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 4px 0 2px 9px;
+    padding-left: 18px;
+    border-left: 1px solid var(--reasoning-hr-color);
+    .more { align-self: flex-start; font-size: 13px; margin-left: -10px; }
+}
+
+.reasoningItem {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    position: relative;
+    padding: 4px 0;
+    &::before {
+        content: '';
+        position: absolute;
+        top: 11px;
+        left: -22px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--reasoning-circle-color);
+        box-shadow: 0 0 0 3px var(--background-color);
+    }
+    .description { line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+    small { margin-left: auto; font-size: 12px; white-space: nowrap; }
+}

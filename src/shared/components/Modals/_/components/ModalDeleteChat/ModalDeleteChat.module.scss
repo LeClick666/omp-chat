@@ -1,0 +1,79 @@
+.modalDeleteChat {
+    max-width: 400px;
+    border-radius: 32px;
+    background-color: var(--modal-background-color);
+    padding: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+
+    .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 24px;
+
+        .headerLeft {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+
+            h1 {
+                font-size: 24px;
+                font-weight: 500;
+            }
+        }
+    }
+
+    p {
+        line-height: 1.2;
+
+        b {
+            font-weight: 600;
+        }
+    }
+
+    .buttonsContainer {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: end;
+
+        button {
+            position: relative;
+            height: 44px;
+            color: var(--text-color);
+            font-size: 16px;
+            border-radius: 16px;
+            padding: 0 18px;
+            box-shadow: inset 0 0 0 1px var(--border-color);
+
+            &:hover {
+                background-color: var(--item-hover-color);
+            }
+
+            &:active {
+                background-color: var(--item-active-color);
+            }
+
+            &.primaryButton {
+                background-color: var(--red-color);
+                color: #fff;
+                box-shadow: none;
+
+                &:hover {
+                    background-color: var(--red-hover-color);
+                }
+
+                &:active {
+                    background-color: var(--red-active-color);
+                }
+            }
+
+            .hidden {
+                opacity: 0;
+                visibility: hidden;
+            }
+        }
+    }
+}

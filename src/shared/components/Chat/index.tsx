@@ -1,0 +1,121 @@
+import type { RefObject } from 'preact';
+import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { memo } from 'preact/compat';
+import { useChatStore } from '@/shared/store/chat.store';
+import { useAskStore } from '@/shared/store/ask.store';
+import type { ChatMessage, Entry, ToolStep, WorkStep } from '@/shared/store/streaming.store';
+import { Message } from './_/components/Message';
+import { ReasoningBlock } from './_/components/Message/_/components/ReasoningBlock';
+import { ScrollDown } from './_/components/ScrollDown';
+import styles from './Chat.module.scss';
+
+type BubbleRef = RefObject<HTMLDivElement>;
+
+const History = memo(function History({ messages, count, submitted, lastBubble }: {
+    messages: Entry[]; count: number; submitted: ChatMessage | null; lastBubble: BubbleRef;
+}) {
+    // Preserve the animated DOM node when OMP gives the local echo its permanent id.
+    const lastUser = submitted ? count : messages.findLastIndex(item => item.role === 'user');
+    const rows = messages.map((item, index) => {
+        if (index >= count) return null;
+        if (item.role === 'work') return <ReasoningBlock key={item.id} steps={item.steps} />;
+        return <Message key={item.role === 'user' ? `user-${index}` : item.id} message={item}
+            bubbleRef={index === lastUser ? lastBubble : undefined} />;
+    });
+    if (submitted) rows.push(<Message key={`user-${count}`} message={submitted} bubbleRef={lastBubble} />);
+    return <>{rows}</>;
+});
+
+// Draft arguments, live events and history refer to the same call by id.
+function liveSteps(saved: WorkStep[] | undefined, draft: WorkStep[] | undefined, tools: ToolStep[]) {
+    if (!draft?.length && !tools.length) return saved;
+    const steps = saved ? saved.slice() : [];
+    function merge(step: WorkStep) {
+        if (step.kind === 'summary') {
+            steps.push(step);
+            return;
+        }
+        const i = steps.findLastIndex(s => s.kind === 'tool' && s.toolCallId === step.toolCallId);
+        const previous = steps[i];
+        if (previous?.kind !== 'tool') steps.push(step);
+        else if (step.status !== 'draft' && !previous.result) {
+            steps[i] = { ...step, args: step.args ?? previous.args };
+        }
+    }
+    draft?.forEach(merge);
+    tools.forEach(merge);
+    return steps;
+}
+
+function animateSend(bubble: HTMLDivElement, origin: DOMRect, viewport: DOMRect) {
+    const target = bubble.getBoundingClientRect();
+    // Keep the launch point inside the transcript's scroll clip.
+    const x = Math.min(origin.right - 20, target.right + 52) - target.right;
+    const y = Math.min(origin.bottom - 12, viewport.bottom - 8) - target.bottom;
+    const scale = Math.min(.55, 48 / Math.max(target.width, target.height));
+    bubble.animate([
+        { transform: `translate(${x}px, ${y}px) scale(${scale})`, opacity: .14, easing: 'cubic-bezier(.22,.72,.28,1)' },
+        { transform: 'translateY(-2px) scale(1.012)', opacity: 1, offset: .74, easing: 'ease-out' },
+        { transform: 'none', opacity: 1 },
+    ], { duration: 420 });
+}
+
+export function Chat({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) {
+    const messages = useChatStore(s => s.messages);
+    const submitted = useChatStore(s => s.submitted);
+    const partial = useChatStore(s => s.partial);
+    const running = useChatStore(s => s.running);
+    const session = useChatStore(s => s.chatId);
+    const waiting = useAskStore(s => !!session && s.has(session));
+    const compacting = useChatStore(s => s.manualCompact || s.compacting);
+    const activeTools = useChatStore(s => s.activeTools);
+    const loading = useChatStore(s => s.loading);
+    const container = useRef<HTMLDivElement>(null);
+    const content = useRef<HTMLDivElement>(null);
+    const lastBubble = useRef<HTMLDivElement>(null);
+    const follow = useRef(true);
+    const last = messages.at(-1);
+    const tail = running && !submitted && last?.role === 'work' ? last : null;
+    const steps = useMemo(() => liveSteps(tail?.steps, partial?.steps, activeTools), [tail, partial?.steps, activeTools]);
+    const invoking = activeTools.some(tool => tool.status === 'running');
+
+    useLayoutEffect(() => {
+        const el = container.current!;
+        const resize = new ResizeObserver(() => {
+            if (follow.current) el.scrollTop = el.scrollHeight;
+        });
+        resize.observe(content.current!);
+        resize.observe(el);
+        return () => resize.disconnect();
+    }, []);
+    useLayoutEffect(() => {
+        if (submitted || last?.role === 'user') {
+            follow.current = true;
+            const el = container.current!;
+            el.scrollTop = el.scrollHeight;
+            // Consume the launch only once, whether the local echo or SSE arrived first.
+            if (sendOrigin.current && lastBubble.current) {
+                animateSend(lastBubble.current, sendOrigin.current, el.getBoundingClientRect());
+                sendOrigin.current = null;
+            }
+        }
+    }, [last, submitted, sendOrigin]);
+
+    return (
+        <>
+            <div ref={container} className={styles.chat}
+                onScroll={({ currentTarget: el }) => { follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
+                <div ref={content} className={styles.content}>
+                    <History messages={messages} count={messages.length - (tail ? 1 : 0)}
+                        submitted={submitted} lastBubble={lastBubble} />
+                    {running && !!steps?.length && <ReasoningBlock key={tail?.id ?? 'live'} steps={steps} live />}
+                    {partial?.message && <Message message={partial.message} streaming />}
+                    {(loading || running || compacting) && <div className={styles.activity} role="status">
+                        {loading ? 'Загрузка чата…' : waiting ? 'Ожидает вашего ответа…' : compacting ? 'Сжимаю контекст…' : invoking ? 'Выполняет действия…' : partial?.message ? 'Пишет…' : 'Думает…'}
+                    </div>}
+                </div>
+            </div>
+            {!!messages.length && <ScrollDown chatContainerRef={container} messages={messages} />}
+        </>
+    );
+}

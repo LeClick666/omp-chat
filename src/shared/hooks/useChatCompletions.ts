@@ -1,0 +1,211 @@
+import { useEffect, useState } from 'preact/hooks';
+import { request, type AgentState, type OmpMessage, type Update } from '@/shared/services/omp';
+import { useChatStore } from '@/shared/store/chat.store';
+import { useChatsStore } from '@/shared/store/chats.store';
+import { bindCompletionSignals, reportCompletion } from '@/shared/store/completion.store';
+import { subscribeEvents } from './useAskSSE';
+
+type Reply = OmpMessage & { stopReason?: string; aborted?: boolean };
+type SessionEvent = Update & {
+    message?: Reply | string;
+    messages?: Reply[];
+    errorMessage?: string;
+    stopReason?: string;
+    aborted?: boolean;
+    agentInvoked?: boolean;
+};
+
+function failed(result: SessionEvent | Reply) {
+    return result.aborted || result.isError || result.errorMessage || result.stopReason === 'error' || result.stopReason === 'aborted';
+}
+
+function isAnswer(message: Reply) {
+    if (failed(message) || message.stopReason === 'toolUse') return false;
+    return !Array.isArray(message.content) || !message.content.some(block => block.type === 'toolCall');
+}
+
+function watchActivity(id: string, publish: (id: string, busy: boolean) => void) {
+    let prompt = false;
+    let compacting = false;
+    let bash = false;
+    let error = false;
+    let answer: boolean | undefined;
+    let queued = 0;
+    let followUp = false;
+    let cursor: Update['web'];
+    let metadata: AbortController | undefined;
+    let reconnect = false;
+
+    function updateBusy() {
+        publish(id, prompt || compacting || bash);
+    }
+
+    // Loaded does not mean busy. Snapshots can restore or clear a spinner,
+    // never prove a successful completion (especially after a lost connection).
+    function snapshot() {
+        metadata?.abort();
+        metadata = new AbortController();
+        const { signal } = metadata;
+        void request<{ state?: AgentState }>(`agent/${encodeURIComponent(id)}`, 'GET', undefined, signal).then(({ state }) => {
+            if (signal.aborted) return;
+            compacting = !!state?.isCompacting;
+            prompt = !!(state?.isStreaming || (state?.isPromptRunning && !compacting));
+            bash = !!state?.isBashRunning;
+            queued = state?.queuedMessages?.followUp?.length ?? 0;
+            followUp = false;
+            answer = undefined;
+            error = false;
+            updateBusy();
+        }, () => { if (!signal.aborted) reconnect = true; });
+    }
+
+    function receive(event: SessionEvent) {
+        if (event.type === 'connected') {
+            if (reconnect) snapshot();
+            reconnect = true;
+            return;
+        }
+        if (event.web) {
+            if (cursor?.streamId === event.web.streamId && cursor.sequence >= event.web.sequence) return;
+            cursor = event.web;
+        }
+        const message = typeof event.message === 'object' ? event.message : undefined;
+        switch (event.type) {
+            case 'queue_update': {
+                const next = event.followUp?.length ?? 0;
+                followUp = queued > next;
+                queued = next;
+                return;
+            }
+            case 'agent_start':
+            case 'auto_retry_start':
+                prompt = true;
+                error = false;
+                answer = undefined;
+                followUp = false;
+                break;
+            case 'message_start':
+            case 'message_end':
+                if (message?.role === 'user') {
+                    // OMP can dequeue between message_start and message_end of the
+                    // next user message. Keep the previous answer until that boundary.
+                    if (event.type === 'message_end') {
+                        if (followUp && answer && !error && !compacting) reportCompletion(id, event.web);
+                        followUp = false;
+                        answer = undefined;
+                    }
+                    if (!prompt) error = false;
+                    prompt = true;
+                } else if (message?.role === 'assistant') {
+                    prompt = true;
+                    answer = event.type === 'message_end' ? isAnswer(message) : undefined;
+                    if (failed(message)) error = true;
+                } else if (message?.role === 'bashExecution' && event.type === 'message_end') {
+                    bash = false;
+                } else return;
+                break;
+            case 'auto_compaction_start':
+                compacting = true;
+                break;
+            case 'auto_compaction_end':
+                compacting = false;
+                break;
+            case 'prompt_result':
+                if (event.agentInvoked !== false) return;
+                prompt = false;
+                answer = undefined;
+                break;
+            case 'turn_end':
+                if (event.error || failed(event) || (message?.role === 'assistant' && failed(message))) error = true;
+                return;
+            case 'prompt_error':
+            case 'agent_error':
+            case 'turn_error':
+            case 'model_error':
+            case 'server_error':
+            case 'internal_error':
+            case 'rpc_frame_error':
+            case 'error':
+                error = true;
+                prompt = false;
+                break;
+            case 'agent_end': {
+                if (event.isTerminal === false) return;
+                const last = message?.role === 'assistant' ? message : event.messages?.findLast(item => item.role === 'assistant');
+                const success = last ? isAnswer(last) : answer ?? (prompt && !event.messages);
+                if (success && !error && !compacting && !event.error && !failed(event) && typeof event.message !== 'string') {
+                    reportCompletion(id, event.web);
+                }
+                prompt = false;
+                answer = undefined;
+                followUp = false;
+                if (id !== useChatStore.getState().chatId) void useChatsStore.getState().fetchChats();
+                break;
+            }
+            default: return;
+        }
+        // A live lifecycle edge always wins over an older in-flight GET.
+        metadata?.abort();
+        metadata = undefined;
+        updateBusy();
+    }
+
+    const disconnect = subscribeEvents({ kind: 'session', sessionId: id }, receive, () => {
+        reconnect = true;
+        metadata?.abort();
+    });
+    snapshot();
+    return () => {
+        disconnect();
+        metadata?.abort();
+    };
+}
+
+export function useChatCompletions() {
+    const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set<string>());
+    useEffect(() => {
+        const unbind = bindCompletionSignals();
+        const watchers = new Map<string, () => void>();
+        const running = new Set<string>();
+        function publish(id: string, value: boolean) {
+            if (running.has(id) === value) return;
+            if (value) running.add(id);
+            else running.delete(id);
+            setBusy(new Set(running));
+        }
+        function ensure(id: string) {
+            if (!watchers.has(id)) watchers.set(id, watchActivity(id, publish));
+        }
+        function reconcile() {
+            const { chatId, running, pending } = useChatStore.getState();
+            const loaded = new Set<string>();
+            for (const chat of useChatsStore.getState().chats) if (chat.loaded) loaded.add(chat.id);
+            if (chatId && (running || pending)) loaded.add(chatId);
+            for (const [id, stop] of watchers) {
+                if (loaded.has(id)) continue;
+                stop();
+                watchers.delete(id);
+                publish(id, false);
+            }
+            for (const id of loaded) ensure(id);
+        }
+        reconcile();
+        const list = useChatsStore.subscribe((state, old) => {
+            if (state.chats !== old.chats) reconcile();
+        });
+        // Attach synchronously on creation/submission, before the chat appears
+        // in /sessions. Changing the selected chat never drops a loaded watcher.
+        const active = useChatStore.subscribe(({ chatId, pending, running }, old) => {
+            if (chatId && (pending || running) && (chatId !== old.chatId || pending !== old.pending || running !== old.running)) {
+                ensure(chatId);
+            }
+        });
+        return () => {
+            active();
+            list();
+            unbind();
+            for (const stop of watchers.values()) stop();
+        };
+    }, []);
+    return busy;
+}

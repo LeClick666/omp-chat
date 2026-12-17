@@ -1,0 +1,54 @@
+.tableWrapper {
+    overflow-x: auto;
+    margin: 1rem 0;
+}
+
+.markdownTable {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.markdownTh {
+    padding-bottom: 16px;
+    text-align: left;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border-color);
+
+    &:first-child {
+        padding-right: 16px;
+    }
+
+    &:last-child {
+        padding-left: 16px;
+    }
+
+    &:not(:first-child):not(:last-child) {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+}
+
+.markdownTd {
+    padding: 16px 0;
+    color: var(--text-color);
+    border-bottom: 1px solid var(--border-color-second);
+    word-wrap: break-word;
+    vertical-align: top;
+    
+    tr:last-child & {
+        border-bottom: none;
+    }
+
+    &:first-child {
+        padding-right: 16px;
+    }
+
+    &:last-child {
+        padding-left: 16px;
+    }
+
+    &:not(:first-child):not(:last-child) {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+}

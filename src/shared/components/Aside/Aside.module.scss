@@ -1,0 +1,178 @@
+.aside {
+    position: absolute;
+    width: var(--sidebar-width);
+    min-width: 220px;
+    max-width: min(480px, 100vw);
+    background-color: var(--background-color);
+    height: 100%;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding-right: 1px;
+    z-index: 2;
+    padding-top: 20px;
+    padding-bottom: 16px;
+    gap: 16px;
+
+    // Enable transition only when toggling sidebar
+    :global(body.sidebarToggling) & {
+        transition: transform 0.3s var(--cubic-bezier);
+    }
+
+    :global(.sidebarHidden) & {
+        transform: translateX(-100%);
+    }
+
+    .search {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 14px;
+        margin: 0 16px;
+        border-radius: 16px;
+        justify-content: space-between;
+        border: 1px solid var(--border-color);
+
+        .searchLeft {
+            min-width: 0;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        &:focus-within {
+            border-color: var(--border-color-2);
+        }
+
+        svg {
+            opacity: .7;
+            flex-shrink: 0;
+        }
+
+        input::placeholder { color: var(--text-second-color); }
+
+        input {
+            width: 100%;
+            min-width: 0;
+            height: 42px;
+        }
+    }
+
+    .splitterContainer {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 8px;
+        height: 100%;
+        transform: translateX(4px);
+
+        .splitter {
+            width: 1px;
+            transform: translateX(3px);
+            transition: width 0.2s ease-in-out, transform 0.2s ease-in-out;
+            background-color: var(--border-color);
+            height: 100%;
+        }
+
+        &:hover {
+            cursor: col-resize;
+            .splitter {
+                width: 4px;
+                transform: translateX(2px);
+                background-color: var(--border-color-2);
+            }
+        }
+    }
+
+    .asideTop {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        gap: 16px;
+        min-height: 0;
+
+        .createChatBlock {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0 16px;
+
+            button {
+                display: flex;
+                align-items: center;
+                height: 44px;
+                border-radius: 16px;
+
+                &:hover { background-color: var(--item-hover-color); }
+                &:active, &.active { background-color: var(--item-active-color); }
+            }
+
+            .chatButton {
+                flex: 1;
+                padding: 0 8px 0 16px;
+                gap: 16px;
+                font-size: 15px;
+                font-weight: 500;
+                white-space: nowrap;
+            }
+
+            .iconButton {
+                flex: 0 0 44px;
+                justify-content: center;
+            }
+        }
+    }
+
+    .asideBottom {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 0 16px;
+    }
+
+    .update {
+        --accent: color-mix(in srgb, var(--blue-color) 75%, var(--text-color));
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 43px;
+        padding: 8px 12px;
+        border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+        border-radius: 15px;
+        background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 13%, transparent), transparent);
+        color: var(--text-color);
+        font-size: 13px;
+        font-weight: 550;
+        svg { flex: none; color: var(--accent); }
+        span {
+            margin-left: auto;
+            overflow-wrap: anywhere;
+            border-radius: 8px;
+            padding: 4px 6px;
+            font-size: 12px;
+            font-variant-numeric: tabular-nums;
+            background: color-mix(in srgb, var(--accent) 13%, transparent);
+        }
+        &:hover { background-color: var(--item-hover-color); }
+        &:focus-visible { outline: 2px solid var(--blue-color); outline-offset: 2px; }
+    }
+
+    .profileButton {
+        position: relative;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 16px;
+        width: 100%;
+        border-radius: 24px;
+        color: var(--text-color);
+        font-size: 15px;
+
+        &:hover {
+            background-color: var(--item-hover-color);
+        }
+    }
+}

@@ -1,0 +1,120 @@
+@keyframes dropdownHide {
+    0% {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    100% {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+}
+
+.menu {
+    min-width: 200px;
+    max-height: min(70dvh, 500px);
+    overflow-y: auto;
+    background: var(--dropdown-background-color);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    list-style: none;
+    padding: 6px 0;
+    box-shadow: 0 0 48px rgba(0, 0, 0, 0.1);
+
+    font-size: 15px;
+    font-weight: 500;
+    user-select: none;
+
+    &.show {
+        animation: var(--surface-open, none);
+        transform-origin: top left;
+    }
+
+    &.hide {
+        opacity: 0;
+        @media (prefers-reduced-motion: no-preference) { animation: dropdownHide .1s ease-in-out; }
+        transform-origin: top left;
+        pointer-events: none;
+
+        * {
+            pointer-events: none;
+        }
+    }
+}
+
+.menu[role='listbox'] {
+    min-width: 222px;
+    font-size: 14px;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    box-shadow: 0 10px 32px rgb(0 0 0 / 18%);
+    &::before {
+        content: attr(aria-label);
+        display: block;
+        color: var(--text-second-color);
+        font-size: 12px;
+        padding: 10px 18px 8px;
+    }
+    .itemContent { height: 38px; }
+    .item[aria-selected='true'] .itemContent {
+        background: var(--item-active-color);
+        .itemContentLeft > span[aria-hidden] { color: var(--blue-color); }
+    }
+    .item:focus-visible {
+        outline: none;
+        .itemContent { box-shadow: inset 0 0 0 1px var(--border-color-2); }
+    }
+}
+
+.item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 0 6px;
+}
+
+.disabled {
+    opacity: .5;
+    cursor: pointer;
+}
+
+.itemContent:hover {
+    background: var(--item-hover-color);
+}
+
+.itemContent:active {
+    background: var(--item-active-color);
+}
+
+.itemContent {
+    width: 100%;
+    height: 42px;
+    border-radius: 12px;
+    cursor: pointer;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 12px;
+
+    .itemContentLeft {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .itemContentRight {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+}
+
+.separator {
+    padding: 4px 4px;
+
+    hr {
+        margin: 4px 8px;
+    }
+}

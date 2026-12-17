@@ -1,0 +1,40 @@
+.overlay {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    padding: 12px;
+    background: transparent;
+    cursor: zoom-out;
+    user-select: none;
+    overscroll-behavior: contain;
+    &[open] { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; }
+    &::backdrop { background: rgb(0 0 0 / 88%); }
+}
+
+.image {
+    max-width: 100%;
+    max-height: calc(100dvh - 24px);
+    object-fit: contain;
+    border-radius: 12px;
+    animation: var(--surface-open, none);
+    cursor: default;
+}
+
+.closeButton {
+    position: absolute;
+    top: max(14px, env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid rgb(255 255 255 / 28%);
+    color: white;
+    background: rgb(0 0 0 / 65%);
+    &:hover { background: #333; }
+}
