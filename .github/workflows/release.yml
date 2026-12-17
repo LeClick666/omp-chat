@@ -95,5 +95,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum --check omp-web-source.zip.sha256
+          # Publishing a release can itself create the tag that started this run.
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq -- "$GITHUB_REF_NAME" <<< "$tags"; then
+            echo "Release $GITHUB_REF_NAME already exists; skipping draft."
+            exit 0
+          fi
           unzip -p omp-web-source.zip omp-web/RELEASE.md | sed "s|(assets/|(https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_REF_NAME/assets/|g" > notes.md
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "OMP Chat $GITHUB_REF_NAME" --notes-file notes.md omp-web-source.zip omp-web-source.zip.sha256
