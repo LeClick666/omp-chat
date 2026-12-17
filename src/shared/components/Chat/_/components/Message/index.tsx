@@ -1,6 +1,7 @@
 import type { ComponentChild, RefObject } from 'preact';
 import { lazy, memo, Suspense, useMemo } from 'preact/compat';
 import { useUIStore } from '@/shared/store/ui.store';
+import { LoadingImage, Skeleton } from '@/shared/components/Skeleton';
 import type { ChatMessage } from '@/shared/store/streaming.store';
 import { linksIn } from '@/shared/utils/links';
 import { CopyButton } from './_/components/CopyButton';
@@ -25,13 +26,21 @@ function linkify(text: string) {
     return parts;
 }
 
+function PendingMarkdown({ length }: { length: number }) {
+    return <div className={styles.pendingText} role="status" aria-label="Оформление ответа">
+        {length > 90 && <Skeleton width="93%" />}
+        {length > 180 && <Skeleton width="82%" />}
+        <Skeleton width={length > 90 ? '57%' : `min(95%, ${length}ch)`} />
+    </div>;
+}
+
 function AssistantText({ text, streaming }: { text: string; streaming: boolean }) {
     const display = convertLatexToMarkdownMath(text);
     const { mathPlugins, hasMath } = useMathPlugins(display);
     const components = useMemo(() => createMarkdownComponents(streaming), [streaming]);
     return (
         <div className={styles.markdownContent}>
-            <Suspense fallback={<p>{display}</p>}>
+            <Suspense fallback={<PendingMarkdown length={display.length} />}>
                 <ReactMarkdown
                     remarkPlugins={hasMath && mathPlugins ? [remarkGfm, mathPlugins.remarkMath] : [remarkGfm]}
                     rehypePlugins={hasMath && mathPlugins ? [mathPlugins.rehypeKatex] : []}
@@ -53,7 +62,7 @@ export const Message = memo(function Message({ message, streaming = false, bubbl
             {attachments.map(({ id, url }, index) => (
                 <button key={id} type="button" className={styles.attachment} onClick={() => setImagePreview(url)}
                     aria-haspopup="dialog" aria-label={`Открыть изображение ${index + 1} из ${attachments.length}`}>
-                    <img src={url} alt="" loading="lazy" decoding="async" />
+                    <LoadingImage src={url} alt="" loading="lazy" decoding="async" />
                 </button>
             ))}
         </div>}

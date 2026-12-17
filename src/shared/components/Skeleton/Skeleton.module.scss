@@ -1,0 +1,23 @@
+.shape {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    border-radius: 999px;
+    pointer-events: none;
+}
+
+.image { color: transparent; }
+
+.shape, .image {
+    background-color: var(--skeleton-background-color);
+    @media (prefers-reduced-motion: no-preference) {
+        background-image: linear-gradient(105deg, transparent 34%, var(--skeleton-shine-color) 50%, transparent 66%);
+        background-size: 300% 100%;
+        background-repeat: no-repeat;
+        // A fast response replaces the shape before it becomes visible. Never delay the data itself.
+        animation: appear .16s ease-out .09s backwards, sweep 1.85s ease-in-out infinite;
+    }
+}
+
+@keyframes appear { from { opacity: 0; } }
+@keyframes sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }

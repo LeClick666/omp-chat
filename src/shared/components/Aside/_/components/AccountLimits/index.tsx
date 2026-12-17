@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { UsageRing } from '@/shared/components/UsageRing';
+import { Skeleton } from '@/shared/components/Skeleton';
 import { useProviderUsage } from '@/shared/hooks/useProviderUsage';
 import { IconChevronDown } from '@/shared/icons/IconChevronDown';
 import { IconClose } from '@/shared/icons/IconClose';
@@ -10,11 +11,24 @@ import styles from './AccountLimits.module.scss';
 
 const display = (left: number | null) => left === null ? '—' : `${left}%`;
 
-function Summary({ label, left }: { label: string; left: number | null }) {
+function Summary({ label, left, busy }: { label: string; left: number | null; busy: boolean }) {
     return <span className={styles.stat}>
-        <UsageRing fill={left} remaining size={26} />
-        <span><small>{label}</small><strong>{display(left)}</strong></span>
+        {busy ? <Skeleton width={26} height={26} /> : <UsageRing fill={left} remaining size={26} />}
+        <span><small>{label}</small><strong>{busy ? <Skeleton width={32} height={11} /> : display(left)}</strong></span>
     </span>;
+}
+
+function AccountRows() {
+    return <ol className={styles.list} aria-label="Загрузка лимитов" aria-busy="true">
+        {[46, 60, 39].map(width => <li key={width}>
+            <div className={styles.account}>
+                <Skeleton width={23} height={23} /><Skeleton width={`${width}%`} />
+            </div>
+            {['5 ч', '7 дн.'].map(period => <div key={period} className={styles.limit}>
+                <span>{period}</span><Skeleton height={4} /><Skeleton height={9} /><Skeleton height={9} />
+            </div>)}
+        </li>)}
+    </ol>;
 }
 
 function Limit({ label, quota, now }: { label: string; quota: Quota; now: number }) {
@@ -65,6 +79,7 @@ function Accounts({ data }: { data: ProviderUsage }) {
 
 export function AccountLimits() {
     const { data, loading, failed, refresh } = useProviderUsage();
+    const busy = !data && !failed;
     const five = averageLeft(data, 'fiveHour');
     const week = averageLeft(data, 'sevenDay');
     const id = useId();
@@ -86,9 +101,10 @@ export function AccountLimits() {
     return <>
         <button ref={trigger} className={styles.summary} type="button" popovertarget={id}
             aria-haspopup="dialog" aria-expanded={open} title="Средний остаток квот по всем аккаунтам"
-            aria-label={`Лимиты аккаунтов · осталось в среднем за 5 часов: ${display(five)}, за 7 дней: ${display(week)}`}>
-            <Summary label="5 часов" left={five} />
-            <Summary label="7 дней" left={week} />
+            aria-busy={busy} aria-label={busy ? 'Лимиты аккаунтов · загрузка'
+                : `Лимиты аккаунтов · осталось в среднем за 5 часов: ${display(five)}, за 7 дней: ${display(week)}`}>
+            <Summary label="5 часов" left={five} busy={busy} />
+            <Summary label="7 дней" left={week} busy={busy} />
             <IconChevronDown />
         </button>
         <div ref={panel} id={id} role="dialog" aria-label="Лимиты аккаунтов" className={styles.panel}
@@ -109,9 +125,8 @@ export function AccountLimits() {
                     </button>
                 </header>
                 {failed && <p role="alert">Не удалось обновить лимиты.</p>}
-                {data?.reports.length ? <Accounts data={data} /> : !failed && (
-                    <p role="status">{loading || !data ? 'Загружаю лимиты…' : 'OMP не передал данные о лимитах.'}</p>
-                )}
+                {busy ? <AccountRows /> : data?.reports.length ? <Accounts data={data} /> : !failed &&
+                    <p role="status">OMP не передал данные о лимитах.</p>}
             </>}
         </div>
     </>;

@@ -3,29 +3,31 @@ import { useChatStore } from '../store/chat.store';
 import { useChatsStore } from '../store/chats.store';
 import { subscribeEvents } from './useAskSSE';
 
+// Resolve a deep link before the first render, not after painting the new-chat screen.
+export function syncChatFromUrl() {
+    const linked = new URLSearchParams(location.search).get('session');
+    let id = location.pathname.match(/^\/c\/([\w-]+)\/?$/)?.[1];
+    if (!id && linked && /^[\w-]+$/.test(linked)) {
+        id = linked;
+        history.replaceState(null, '', `/c/${id}`);
+    }
+    void useChatStore.getState().open(id ?? null, id ? undefined : history.state?.cwd);
+    if (!id) void useChatsStore.getState().fetchChats();
+}
+
 export function useChatRouting() {
     const chatId = useChatStore(s => s.chatId);
-    const cwd = useChatStore(s => s.cwd);
+    const resolving = useChatsStore(s => !!chatId && s.loading);
+    const cwd = useChatStore(s => resolving ? null : s.cwd);
     const title = useChatsStore(s => s.chats.find(chat => chat.id === chatId)?.title);
     useEffect(() => {
         document.title = title ? `${title} · OMP` : 'OMP';
     }, [title]);
-    useEffect(() => { void useChatStore.getState().loadModels(); }, [cwd]);
+    useEffect(() => { if (cwd) void useChatStore.getState().loadModels(); }, [cwd]);
 
     useEffect(() => {
         const { open } = useChatStore.getState();
         const { fetchChats } = useChatsStore.getState();
-        const syncFromUrl = () => {
-            const linked = new URLSearchParams(location.search).get('session');
-            let id = location.pathname.match(/^\/c\/([\w-]+)\/?$/)?.[1];
-            if (!id && linked && /^[\w-]+$/.test(linked)) {
-                id = linked;
-                history.replaceState(null, '', `/c/${id}`);
-            }
-            void open(id ?? null, id ? undefined : history.state?.cwd);
-            if (!id) void fetchChats();
-        };
-        syncFromUrl();
         let timer = 0;
         const disconnect = subscribeEvents({ kind: 'running' }, event => {
             if (event.type !== 'running' && event.type !== 'sessions-changed') return;
@@ -40,12 +42,12 @@ export function useChatRouting() {
                 }, 200);
             }
         }, error => useChatsStore.setState({ error }));
-        window.addEventListener('popstate', syncFromUrl);
+        window.addEventListener('popstate', syncChatFromUrl);
         window.addEventListener('focus', fetchChats);
         return () => {
             disconnect();
             clearTimeout(timer);
-            window.removeEventListener('popstate', syncFromUrl);
+            window.removeEventListener('popstate', syncChatFromUrl);
             window.removeEventListener('focus', fetchChats);
             void open(null);
         };

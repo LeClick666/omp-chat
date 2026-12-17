@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { IconClose } from '@/shared/icons/IconClose';
+import { LoadingImage } from '@/shared/components/Skeleton';
 import { useUIStore } from '@/shared/store/ui.store';
 import styles from './AttachedFiles.module.scss';
 
@@ -25,7 +26,7 @@ function Preview({ file, remove, disabled }: { file: File; remove: () => void; d
         <div className={styles.card}>
             <button type="button" className={styles.preview} onClick={() => setImagePreview(url)}
                 aria-label={label} title={label} aria-haspopup="dialog">
-                <img src={url} alt="" decoding="async" loading="lazy" draggable={false} />
+                <LoadingImage src={url} alt="" decoding="async" loading="lazy" draggable={false} />
                 <span>{file.name}</span>
             </button>
             <button type="button" className={styles.remove} onClick={remove} disabled={disabled}

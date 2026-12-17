@@ -39,11 +39,15 @@ server/updates.ts
 src/index.tsx
 src/pages/Home/Home.module.scss
 src/pages/Home/_/components/LinearBlur/index.tsx
+src/pages/Home/_/components/WorkspacePicker/WorkspacePicker.module.scss
+src/pages/Home/_/components/WorkspacePicker/index.tsx
 src/pages/Home/index.tsx
 src/shared/components/Aside/Aside.module.scss
 src/shared/components/Aside/_/components/AccountLimits/AccountLimits.module.scss
 src/shared/components/Aside/_/components/AccountLimits/index.tsx
 src/shared/components/Aside/_/components/AccountLimits/quotas.ts
+src/shared/components/Aside/_/components/Chats/Archive.module.scss
+src/shared/components/Aside/_/components/Chats/Archive.tsx
 src/shared/components/Aside/_/components/Chats/Chats.module.scss
 src/shared/components/Aside/_/components/Chats/activity.ts
 src/shared/components/Aside/_/components/Chats/index.tsx
@@ -107,6 +111,8 @@ src/shared/components/PromptInput/_/components/SubagentPanel/index.tsx
 src/shared/components/PromptInput/_/hooks/useAttachedFiles.ts
 src/shared/components/PromptInput/_/hooks/useMessageSubmit.ts
 src/shared/components/PromptInput/index.tsx
+src/shared/components/Skeleton/Skeleton.module.scss
+src/shared/components/Skeleton/index.tsx
 src/shared/components/UsageRing/index.tsx
 src/shared/hooks/useAskSSE.ts
 src/shared/hooks/useChatCompletions.ts
@@ -116,6 +122,7 @@ src/shared/hooks/usePromptDraft.ts
 src/shared/hooks/useProviderUsage.ts
 src/shared/hooks/useStreamReconnect.ts
 src/shared/hooks/useSwipeGesture.ts
+src/shared/icons/IconArchive.tsx
 src/shared/icons/IconArrowDown.tsx
 src/shared/icons/IconArrowUp.tsx
 src/shared/icons/IconBrain.tsx

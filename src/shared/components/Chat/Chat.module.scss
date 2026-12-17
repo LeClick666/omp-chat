@@ -7,6 +7,8 @@
     align-items: center;
     gap: 8px;
     overflow-y: scroll;
+    &[aria-busy='true'] .content { max-height: 100%; overflow: clip; }
+    &[aria-busy='false'] .content { animation: var(--content-reveal, none); }
 
     .content {
         width: 100%;
@@ -18,5 +20,34 @@
         @container (min-width: 640px) {
             padding-right: var(--task-gutter, 0px);
         }
+    }
+}
+
+@keyframes bubbleIn { from { background-color: transparent; } }
+
+.historySkeleton {
+    width: var(--wrapper-width);
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: clamp(24px, 5dvh, 52px);
+
+    .bubble {
+        display: grid;
+        gap: 12px;
+        align-self: flex-end;
+        width: min(57%, 308px);
+        padding: 20px;
+        background: var(--subtle);
+        border-radius: 24px;
+        @media (prefers-reduced-motion: no-preference) { animation: bubbleIn .16s ease-out .09s backwards; }
+        &:not(:first-child) { width: min(69%, 412px); }
+    }
+
+    .lines {
+        display: grid;
+        gap: 15px;
+        padding-block: 6px;
+        &:last-child { opacity: .8; }
     }
 }

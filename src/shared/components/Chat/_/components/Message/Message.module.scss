@@ -35,6 +35,7 @@
         width: auto;
         aspect-ratio: auto;
         img { width: auto; height: auto; max-width: 100%; max-height: min(40dvh, 384px); }
+        img[aria-busy='true'] { width: min(54vw, 320px); aspect-ratio: 4 / 3; }
     }
 }
 
@@ -138,6 +139,12 @@
             }
         }
     }
+}
+
+.pendingText {
+    display: grid;
+    gap: 15px;
+    padding-block: 7px;
 }
 
 .markdownContent {

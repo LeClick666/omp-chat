@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { IconClose } from '@/shared/icons/IconClose';
 import { IconFolder } from '@/shared/icons/IconFolder';
+import { Skeleton } from '@/shared/components/Skeleton';
 import { addModal, useModalStore } from '@/shared/store/modal.store';
 import { activeChatBusy, useUpdatesStore } from '@/shared/store/updates.store';
 import { useUIStore } from '@/shared/store/ui.store';
@@ -53,7 +54,7 @@ function Choice<T extends string | number>({ icon, label, help, options, value, 
 }
 
 function Switch({ icon, label, help, checked, disabled, onChange }: {
-    icon: 'resume' | 'sound' | 'bell' | 'updates'; label: string; help?: string; checked: boolean; disabled?: boolean;
+    icon: 'resume' | 'sound' | 'bell' | 'updates'; label: string; help?: string; checked: boolean | null; disabled?: boolean;
     onChange: (enabled: boolean) => void;
 }) {
     const id = useId();
@@ -61,9 +62,11 @@ function Switch({ icon, label, help, checked, disabled, onChange }: {
         <label className={styles.row}>
             <Glyph icon={icon} />
             <span>{label}{help && <small id={id} role="status">{help}</small>}</span>
-            <input className={styles.switch} type="checkbox" role="switch" aria-label={label}
+            {checked === null ? <span role="status" aria-label={`Загрузка: ${label}`}>
+                <Skeleton width={40} height={24} />
+            </span> : <input className={styles.switch} type="checkbox" role="switch" aria-label={label}
                 aria-describedby={help ? id : undefined} checked={checked} disabled={disabled}
-                onChange={event => onChange(event.currentTarget.checked)} />
+                onChange={event => onChange(event.currentTarget.checked)} />}
         </label>
     );
 }
@@ -180,8 +183,9 @@ function UpdateSettings() {
                 <div className={styles.row}>
                     <Glyph icon="info" />
                     <span>OMP Chat · v{version}
-                        <small role="status">
-                            {checking ? 'Проверяю обновления…' : release === null && !checkFailed ? 'Установлена последняя версия.' : null}
+                        <small role="status" aria-label={checking ? 'Проверка обновлений' : undefined}>
+                            {checking ? <Skeleton width="min(100%, 150px)" height={11} /> :
+                                release === null && !checkFailed ? 'Установлена последняя версия.' : null}
                         </small>
                     </span>
                     {updates && !installed && (
@@ -270,7 +274,7 @@ function ChatSettings() {
                     }} />
                 <Switch icon="resume" label="Возобновлять активные сессии"
                     help={saving ? 'Сохранение…' : 'После перезапуска OMP Web.'}
-                    checked={!!autoResume} disabled={saving || autoResume === null} onChange={changeAutoResume} />
+                    checked={error ? !!autoResume : autoResume} disabled={saving || autoResume === null} onChange={changeAutoResume} />
             </div>
             {error && <p role="alert">{error}</p>}
         </fieldset>

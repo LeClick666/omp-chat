@@ -38,6 +38,9 @@ type ChatState = Transcript & {
     stop: () => Promise<void>;
 };
 
+// The catalog supplies the default, but an existing session may override both the model and its effort.
+export const modelLoading = (s: ChatState) => s.loading || (!s.models && s.modelError === null);
+
 const empty: Transcript = {
     messages: [], generation: null, partial: null, running: false, activeTools: [], subagents: [], taskPlan: null, model: null, contextUsage: null,
     thinkingLevel: '', loading: false, error: null, connectionError: null, compacting: false, queue: [], queueEdit: null, next: null,

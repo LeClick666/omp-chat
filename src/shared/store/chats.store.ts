@@ -4,13 +4,14 @@ import { errorText, request, workspace, type Session, type RunningSession } from
 export type ChatListItem = {
     id: string;
     cwd: string;
+    projectRoot?: string;
     title: string;
     loaded: boolean;
     lastActivity: number | null;
     pinOrder?: number;
 };
-type Folder = { key: string; path: string };
-type Project = { path: string; hostId?: string };
+export type Folder = { key: string; path: string; name: string };
+type Project = { path: string; alias?: string; hostId?: string; poolId?: string };
 type SessionList = {
     sessions: Session[];
     runningSessionIds: string[];
@@ -20,27 +21,37 @@ type SessionList = {
 
 type ChatsState = {
     chats: ChatListItem[];
-    folders: Folder[];
+    loading: boolean;
+    projects: Project[] | null;
+    projectError: string | null;
     error: string | null;
     searchQuery: string;
     setSearchQuery: (query: string) => void;
     setPinned: (id: string, pinned: boolean) => Promise<void>;
+    createWorkspace: (cwd: string, name: string) => Promise<string>;
     fetchChats: () => Promise<void>;
 };
 
-const pathKey = (path: string) => path.replaceAll('\\', '/').replace(/\/$/, '').toLowerCase();
+export function pathKey(path: string) {
+    const normalized = path.replaceAll('\\', '/').replace(/\/+$/, '');
+    return /^(?:[a-z]:|\/\/)/i.test(normalized) ? normalized.toLowerCase() : normalized;
+}
 export const folderName = (path: string) => /^[a-z]:[\\/]$/i.test(path) ? path : path.replace(/[\\/]$/, '').split(/[\\/]/).at(-1) || path;
 const isLocal = (item: { hostId?: string }) => !item.hostId || item.hostId === 'local';
 
-function buildList({ sessions, runningSessionIds, runningSessions, pinnedSessionIds }: SessionList, projects: Project[]) {
+export function workspaceFolders(chats: ChatListItem[], projects: Project[] | null) {
     const folders = new Map<string, Folder>();
-    function addFolder(path: string) {
+    function addFolder(path: string, alias?: string) {
         const key = pathKey(path);
-        if (!folders.has(key)) folders.set(key, { key, path });
+        if (alias || !folders.has(key)) folders.set(key, { key, path, name: alias || folderName(path) });
     }
     addFolder(workspace);
-    for (const project of projects) if (isLocal(project)) addFolder(project.path);
+    for (const project of projects ?? []) addFolder(project.path, project.alias);
+    for (const chat of chats) addFolder(chat.projectRoot || chat.cwd);
+    return Array.from(folders.values());
+}
 
+function buildList({ sessions, runningSessionIds, runningSessions, pinnedSessionIds }: SessionList) {
     const running = new Set(runningSessionIds);
     const pins = new Map(pinnedSessionIds?.map((id, index) => [id, index]));
     const chats: ChatListItem[] = [];
@@ -50,12 +61,11 @@ function buildList({ sessions, runningSessionIds, runningSessions, pinnedSession
         indexed.add(session.id);
         const timestamp = session.lastMessageAt ?? session.modified ?? session.created;
         chats.push({
-            id: session.id, cwd: session.cwd, loaded: running.has(session.id),
+            id: session.id, cwd: session.cwd, projectRoot: session.projectRoot, loaded: running.has(session.id),
             pinOrder: pins.get(session.id),
             title: session.name?.trim() || session.firstMessage?.trim().slice(0, 120) || 'Новый чат',
             lastActivity: timestamp ? Date.parse(timestamp) : null,
         });
-        addFolder(session.projectRoot || session.cwd);
     }
     for (const session of sessions) add(session);
     // New desktop sessions appear before OMP persists their first timestamp.
@@ -63,13 +73,16 @@ function buildList({ sessions, runningSessionIds, runningSessions, pinnedSession
     chats.sort((a, b) => a.pinOrder === b.pinOrder
         ? (b.lastActivity ?? Infinity) - (a.lastActivity ?? Infinity)
         : (a.pinOrder ?? Infinity) - (b.pinOrder ?? Infinity));
-    return { chats, folders: Array.from(folders.values()) };
+    return chats;
 }
 
 let fetching: Promise<void> | undefined;
+let fetchingProjects: Promise<void> | undefined;
 export const useChatsStore = create<ChatsState>((set, get) => ({
     chats: [],
-    folders: [],
+    loading: true,
+    projects: null,
+    projectError: null,
     error: null,
     searchQuery: '',
     setSearchQuery: searchQuery => set({ searchQuery }),
@@ -79,16 +92,40 @@ export const useChatsStore = create<ChatsState>((set, get) => ({
         if (fetching) await fetching;
         await get().fetchChats();
     },
+    async createWorkspace(cwd, name) {
+        // POST checks the directory and restores hidden projects. OMP saves display names separately.
+        const { project } = await request<{ project: Project }>('projects', 'POST', { cwd });
+        const { path } = project;
+        if (name && name !== project.alias) {
+            if (project.alias && pathKey(path) !== pathKey(cwd)) {
+                throw new Error(`Это папка Workspace «${project.alias}». Оставьте название пустым, чтобы не переименовывать основной проект.`);
+            }
+            try {
+                await request('projects', 'PATCH', { cwd: path, alias: name });
+            } catch (error) {
+                void get().fetchChats();
+                throw new Error(`Папка добавлена, но название не сохранено. ${errorText(error)}`);
+            }
+        }
+        const key = pathKey(path);
+        if (fetchingProjects) await fetchingProjects;
+        set(({ projects }) => ({
+            projects: [{ ...project, alias: name || project.alias }, ...(projects ?? []).filter(item => pathKey(item.path) !== key)],
+        }));
+        return path;
+    },
     fetchChats() {
-        return fetching ??= Promise.all([
-            request<SessionList>('sessions'),
-            request<{ projects: Project[] }>('projects').then(data => data.projects, error => {
-                // Sessions carry the path even when listing saved (including empty) projects fails.
-                set({ error: errorText(error) });
-                return null;
-            }),
-        ]).then(([list, projects]) => {
-            set({ ...buildList(list, projects ?? []), ...(projects && { error: null }) });
-        }, error => set({ error: errorText(error) })).finally(() => { fetching = undefined; });
+        // Opening a session needs its cwd, not the slower registry of saved workspaces.
+        if (get().projectError) set({ projectError: null });
+        fetchingProjects ??= request<{ projects: Project[] }>('projects').then(
+            data => set({ projects: data.projects.filter(p => isLocal(p) && !p.poolId) }),
+            error => set({ projectError: errorText(error) }),
+        ).finally(() => { fetchingProjects = undefined; });
+
+        if (get().error && !get().chats.length) set({ loading: true, error: null });
+        return fetching ??= request<SessionList>('sessions').then(
+            list => set({ chats: buildList(list), loading: false, error: null }),
+            error => set({ loading: false, error: errorText(error) }),
+        ).finally(() => { fetching = undefined; });
     },
 }));

@@ -46,7 +46,6 @@
 			color: var(--text-second-color);
 			svg { flex-shrink: 0; }
 			span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.4; }
-			&[aria-expanded]:hover { color: var(--text-color); background: var(--item-hover-color); }
 			@media (max-width: 640px) {
 				padding: 8px 4px;
 				gap: 4px;
@@ -81,26 +80,29 @@
 	}
 
     .centeredHelloBlock {
+        // Keep the picker below the model bar as the composer grows.
+        --welcome-bottom: min(50% + 94px, 100% - 154px - var(--prompt-input-height) / 2);
         position: absolute;
-        bottom: calc(50% + 94px);
+        bottom: var(--welcome-bottom);
         left: 50%;
         transform: translate(-50%, 50%);
         width: var(--wrapper-width);
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 54px;
-		// transition: width 0.3s ease-in-out;
+        gap: 36px;
 
         .helloBlock {
             display: flex;
             flex-direction: column;
             align-items: center;
+            max-width: 100%;
+            gap: 16px;
         }
 
         @keyframes toBottom {
             0% {
-                bottom: calc(50% + 94px);
+                bottom: var(--welcome-bottom);
                 transform: translate(-50%, 50%);
             }
             100% {
@@ -160,7 +162,6 @@
             display: flex;
             align-items: center;
             gap: 16px;
-            margin-bottom: 30px;
 
             h1 {
                 font-size: 36px;
@@ -209,23 +210,22 @@
     transition: none !important;
 }
 
-.folderOption {
-    max-width: min(58vw, 320px);
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    line-height: 1.4;
-}
-
 @media (max-height: 620px) {
     .page .centeredHelloBlock:not(.onBottom) {
-        bottom: 48%;
+        bottom: min(48%, 100% - 132px - var(--prompt-input-height) / 2);
         gap: 20px;
-        .h1Container { margin-bottom: 0; }
     }
 }
 
 @media (max-height: 420px) {
-    .page .centeredHelloBlock .helloBlock,
+    .page .centeredHelloBlock .h1Container,
     .page .caption { display: none; }
+    .page .centeredHelloBlock:not(.onBottom) {
+        justify-content: center;
+        top: 68px;
+        bottom: 8px;
+        gap: 10px;
+        transform: translateX(-50%);
+        .promptInputContainer { min-height: 0; }
+    }
 }

@@ -4,6 +4,7 @@ import styles from './Aside.module.scss';
 import { useEffect } from 'preact/hooks';
 import { useChatStore } from '@/shared/store/chat.store';
 import { Chats } from './_/components/Chats';
+import { ArchiveLink, useChatArchive } from './_/components/Chats/Archive';
 import { AccountLimits } from './_/components/AccountLimits';
 import { useUIStore } from '@/shared/store/ui.store';
 import { IconSettings } from '@/shared/icons/IconSettings';
@@ -59,12 +60,14 @@ export function Aside() {
     const isSidebarVisible = useUIStore(s => s.isSidebarVisible);
     const toggleSidebar = useUIStore(s => s.toggleSidebar);
     const isMobile = useUIStore(s => s.isMobile);
+    const chats = useChatsStore(s => s.chats);
     const search = useChatsStore(s => s.searchQuery);
     const setSearch = useChatsStore(s => s.setSearchQuery);
+    const archive = useChatArchive(chats, search, setSearch, 'omp:archivedChats');
     const activeId = useChatStore(s => s.chatId);
 
     const newChat = () => {
-        setSearch('');
+        archive.show(false);
         navigateToChat(null);
     };
 
@@ -129,12 +132,14 @@ export function Aside() {
                 <div className={styles.search}>
                     <div className={styles.searchLeft}>
                         <IconSearch />
-                        <input type="text" placeholder="Поиск" aria-label="Поиск по чатам" value={search}
+                        <input type="text" placeholder={archive.open ? 'Поиск в архиве' : 'Поиск'}
+                            aria-label={archive.open ? 'Поиск в архиве' : 'Поиск по чатам'} value={search}
                             onInput={event => setSearch(event.currentTarget.value)} />
                     </div>
                     {search && <button aria-label="Очистить поиск" onClick={() => setSearch('')}><IconClose size={18} /></button>}
                 </div>
-                <Chats />
+                <ArchiveLink archive={archive} />
+                <Chats archive={archive} />
             </div>
             <div className={styles.asideBottom}>
                 <UpdateNotice />

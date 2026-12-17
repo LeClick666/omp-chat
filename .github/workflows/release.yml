@@ -1,7 +1,6 @@
 name: OMP Chat release
 on:
   push:
-    branches: [main]
     tags: ['v*.*.*']
   workflow_dispatch:
 
@@ -20,6 +19,7 @@ jobs:
         run: |
           version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" == "v$version" ]]
+          grep -Fxq "# Что нового в OMP Chat $version" RELEASE.md
       - run: python3 scripts/prepare_release.py --repository "$GITHUB_REPOSITORY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -73,11 +73,16 @@ jobs:
             ./install.sh
             test -x "$OMP_UI_DESKTOP/OMP Chat.desktop"
           fi
-      - name: Check installed sources and update rules
+      - name: Test the packaged sources
+        working-directory: omp-web
+        run: bun test tests/
+      - name: Typecheck the archive using the installed dependencies
+        if: runner.os == 'Linux'
         working-directory: omp-web
         run: |
-          bun test tests/updates.test.ts tests/taskPlan.test.ts tests/queueEdit.test.ts tests/modelCatalog.test.ts tests/nextPrompt.test.ts tests/subagents.test.ts tests/autoCompact.test.ts
-          bun install --frozen-lockfile --ignore-scripts
+          app="$RUNNER_TEMP/OMP Chat"
+          version=$(jq -er .current "$app/active.json")
+          ln -s "$app/versions/$version/node_modules" node_modules
           bun run --bun typecheck
 
   draft:

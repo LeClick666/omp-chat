@@ -1,4 +1,5 @@
 import type { Components } from 'react-markdown';
+import { LoadingImage } from '@/shared/components/Skeleton';
 import { CodeBlock } from '../CodeBlock';
 import { Table, Th, Td } from '../ui/Table';
 import styles from './CreateMarkdownComponents.module.scss';
@@ -62,14 +63,8 @@ export const createMarkdownComponents = (isStreaming: boolean): Components => ({
         <del className={styles.markdownDel} {...props}>{children}</del>
     ),
     img: ({ src, alt, node, ...props }) => (
-        <img 
-            className={styles.markdownImg} 
-            src={src} 
-            alt={alt} 
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            {...props} 
-        />
+        <LoadingImage className={styles.markdownImg} src={src} alt={alt}
+            loading="lazy" referrerPolicy="no-referrer" {...props} />
     ),
 });
 

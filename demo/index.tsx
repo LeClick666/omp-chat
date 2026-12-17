@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { ArchiveButton, ArchiveLink, useChatArchive } from '@/shared/components/Aside/_/components/Chats/Archive';
 import { Activity } from '@/shared/components/Chat/_/components/Activity';
 import { Message } from '@/shared/components/Chat/_/components/Message';
 import { TaskBoard } from '@/shared/components/Chat/_/components/TaskBoard';
@@ -43,10 +44,11 @@ function Sidebar() {
     const [query, setQuery] = useState('');
     const { isMobile, isSidebarVisible, setSidebarVisible, toggleSidebar } = useUIStore();
     const { threads, active, select } = useDemo();
-    const matches = threads.filter(t => t.title.toLowerCase().includes(query.trim().toLowerCase()));
+    const archive = useChatArchive(threads, query, setQuery);
     const open = (id?: number) => {
         select(id);
-        setQuery('');
+        if (id === undefined) archive.show(false);
+        else setQuery('');
         if (isMobile) setSidebarVisible(false, false);
         else document.querySelector<HTMLTextAreaElement>('#prompt')?.focus();
     };
@@ -59,13 +61,18 @@ function Sidebar() {
                     <button className={aside.iconButton} aria-label="Скрыть боковую панель" onClick={toggleSidebar}><IconPanelRight /></button>
                 </div>
                 <label className={aside.search}><IconSearch />
-                    <input type="search" aria-label="Поиск по чатам" placeholder="Поиск" value={query} onInput={e => setQuery(e.currentTarget.value)} />
+                    <input type="search" aria-label={archive.open ? 'Поиск в архиве' : 'Поиск по чатам'}
+                        placeholder={archive.open ? 'Поиск в архиве' : 'Поиск'} value={query} onInput={e => setQuery(e.currentTarget.value)} />
                 </label>
-                <nav aria-label="Чаты" className={styles.list}>
-                    {matches.map(t => <button key={t.id} onClick={() => open(t.id)} aria-current={t.id === active ? 'page' : undefined}>
-                        <span>{t.title}</span>{t.busy && <i aria-label="Идёт работа" />}
-                    </button>)}
-                    {!matches.length && <p>Чаты не найдены</p>}
+                <ArchiveLink archive={archive} />
+                <nav aria-label={archive.open ? 'Архив чатов' : 'Чаты'} className={styles.list}>
+                    {archive.visible.map(t => <div key={t.id} className={styles.row}>
+                        <button onClick={() => open(t.id)} aria-current={t.id === active ? 'page' : undefined}>
+                            <span>{t.title}</span>{t.busy && <i aria-label="Идёт работа" />}
+                        </button>
+                        {!!t.messages.length && <ArchiveButton archive={archive} chat={t} className={styles.archiveAction} />}
+                    </div>)}
+                    {!archive.visible.length && <p>Чаты не найдены</p>}
                 </nav>
             </div>
             <div className={aside.asideBottom}>

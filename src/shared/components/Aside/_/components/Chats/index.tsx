@@ -11,9 +11,11 @@ import { useUIStore } from '@/shared/store/ui.store';
 import { navigateToChat } from '@/shared/utils/navigation';
 import { addModal } from '@/shared/store/modal.store';
 import { ModalDeleteChat } from '@/shared/components/Modals/_/components/ModalDeleteChat';
+import { Skeleton } from '@/shared/components/Skeleton';
 import { IconPin } from '@/shared/icons/IconPin';
 import { IconTrash } from '@/shared/icons/IconTrash';
 import { activityLabel } from './activity';
+import { ArchiveButton, type ArchiveView } from './Archive';
 import styles from './Chats.module.scss';
 
 const exactTime = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeStyle: 'medium' });
@@ -90,7 +92,18 @@ const PinButton = memo(function PinButton({ chat }: { chat: ChatListItem }) {
     </>;
 });
 
-export const Chats = () => {
+const ChatRows = memo(function ChatRows() {
+    return <div role="status" aria-label="Загрузка чатов" className={styles.placeholders}>
+        {[62, 45, 70, 53, 39, 67, 55, 74, 47, 58, 36, 64].map((width, i) => (
+            <div key={i}>
+                <Skeleton width={`${width}%`} />
+                <Skeleton width={i % 3 ? 30 : 21} height={9} />
+            </div>
+        ))}
+    </div>;
+});
+
+export const Chats = ({ archive }: { archive: ArchiveView<ChatListItem> }) => {
     const activeId = useChatStore(s => s.chatId);
     const running = useChatStore(s => s.running);
     const busy = useChatCompletions();
@@ -99,13 +112,17 @@ export const Chats = () => {
         if (managed && updates) useUpdatesStore.setState({ chatsBusy });
     }, [chatsBusy]);
     const receipts = useCompletionStore(s => s.receipts);
-    const { chats, searchQuery, error, fetchChats } = useChatsStore();
-    const query = searchQuery.trim().toLowerCase();
-    const visible = query ? chats.filter(c => c.title.toLowerCase().includes(query) || c.cwd.toLowerCase().includes(query)) : chats;
+    const searchQuery = useChatsStore(s => s.searchQuery);
+    const error = useChatsStore(s => s.error);
+    const loading = useChatsStore(s => s.loading);
+    const fetchChats = useChatsStore(s => s.fetchChats);
+    const { visible, open } = archive;
 
     return (
-        <nav className={styles.list} aria-label="Чаты">
-            {error && <button className={styles.note} onClick={fetchChats}>{error} · Повторить</button>}
+        <nav key={open ? 'archive' : 'chats'} className={styles.list} aria-label={open ? 'Архив чатов' : 'Чаты'}
+            aria-busy={loading}>
+            {loading && <ChatRows />}
+            {!loading && error && <button className={styles.note} onClick={fetchChats}>{error} · Повторить</button>}
             {visible.map(chat => {
                 const active = chat.id === activeId;
                 const working = busy.has(chat.id) || (active && running);
@@ -123,6 +140,7 @@ export const Chats = () => {
                             <ChatTitle title={chat.title} />
                             <ChatStatus chat={chat} running={working} />
                         </a>
+                        <ArchiveButton archive={archive} chat={chat} className={`${styles.action} ${styles.archiveAction}`} />
                         <PinButton chat={chat} />
                         {!chat.loaded && !working && (
                             <button className={styles.action} aria-label={`Удалить чат: ${chat.title}`}
@@ -133,7 +151,7 @@ export const Chats = () => {
                     </div>
                 );
             })}
-            {!visible.length && query && <div className={styles.note}>Ничего не найдено</div>}
+            {!loading && !error && !visible.length && searchQuery.trim() && <div className={styles.note}>Ничего не найдено</div>}
         </nav>
     );
 };

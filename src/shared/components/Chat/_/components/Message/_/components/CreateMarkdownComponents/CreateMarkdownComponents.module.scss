@@ -134,6 +134,7 @@
 
 .markdownImg {
     max-width: 100%;
+    &[aria-busy='true'] { width: min(100%, 480px); aspect-ratio: 16 / 9; }
     border-radius: 16px;
     margin: 0.75rem 0;
     display: block;

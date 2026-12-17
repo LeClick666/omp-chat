@@ -1,0 +1,34 @@
+.link {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 10px;
+    margin: -4px 16px -6px;
+    padding: 0 10px 0 14px;
+    height: 40px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--subtle);
+    font-size: 14px;
+    font-weight: 500;
+    transform-origin: top;
+    animation: var(--surface-open, none);
+    svg { flex: none; opacity: .8; }
+    svg:last-child { opacity: .55; }
+    span {
+        margin-left: auto;
+        padding: 4px 6px;
+        min-width: 21px;
+        background: var(--item-active-color);
+        color: var(--text-second-color);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        border-radius: 10px;
+    }
+    &[aria-expanded='true'] {
+        background: var(--item-active-color);
+        padding-right: 14px;
+        svg { transform: rotate(180deg); }
+    }
+    &:hover { background: var(--item-hover-color); }
+}

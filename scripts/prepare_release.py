@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import re
+import subprocess
 import tempfile
 import zipfile
 from pathlib import Path
@@ -57,10 +58,41 @@ def checked_file(name: str) -> bytes:
     return data.replace(b'\n', b'\r\n') if name.endswith(('.cmd', '.ps1')) else data
 
 
+def stage_checkout(repository: str, package: Path) -> None:
+    """Prepare a fresh public checkout without copying the developer's worktree."""
+    with zipfile.ZipFile(package) as archive:
+        version = json.loads(archive.read('omp-web/package.json'))['version']
+        if not re.fullmatch(r'(?:0|[1-9][0-9]{0,6})(?:\.(?:0|[1-9][0-9]{0,6})){2}', version):
+            raise SystemExit('Expected a stable version in package.json')
+        if not archive.read('omp-web/RELEASE.md').decode().startswith(f'# Что нового в OMP Chat {version}\n'):
+            raise SystemExit('Update RELEASE.md for this version')
+        checkout = OUTPUT.parent / f'v{version}' / 'repo'
+        if checkout.resolve() != checkout or checkout.exists():
+            raise SystemExit('Release checkout already exists or is linked; refusing to overwrite it')
+        checkout.parent.mkdir(exist_ok=True)
+        subprocess.run(['git', 'clone', '--depth=1', '--no-tags', '--branch=main',
+                        f'https://github.com/{repository}.git', str(checkout)], check=True)
+        names = set(archive.namelist())
+        tracked = subprocess.check_output(['git', 'ls-files', '--stage', '-z'], cwd=checkout).decode()
+        for item in tracked.rstrip('\0').split('\0'):
+            metadata, name = item.split('\t', 1)
+            if not metadata.startswith(('100644 ', '100755 ')) or 'omp-web/' + name not in names:
+                raise SystemExit(f'Review removed or non-regular repository file: {name}')
+        for entry in archive.infolist():
+            dest = checkout / entry.filename.removeprefix('omp-web/')
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(archive.read(entry))
+            dest.chmod((entry.external_attr >> 16) & 0o777)
+    print(f'Isolated release checkout: {checkout.relative_to(ROOT)} (not committed or pushed)')
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repository', help='Public GitHub owner/repository for this release')
+    parser.add_argument('--stage', action='store_true', help='Unpack reviewed files into a fresh clone of --repository')
     args = parser.parse_args()
+    if args.stage and not args.repository:
+        parser.error('--stage requires --repository')
     if args.repository and not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[\w-][\w.-]{0,99}', args.repository, re.ASCII):
         parser.error('Invalid GitHub repository')
     names = MANIFEST.read_text(encoding='utf-8').splitlines()
@@ -83,6 +115,8 @@ def main() -> None:
                     pkg['ompRepository'] = args.repository
                     data = (json.dumps(pkg, indent=2, ensure_ascii=False) + '\n').encode()
                 package.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
+        if args.stage:
+            stage_checkout(args.repository, archive)
         archive.replace(OUTPUT)
     print(f'{OUTPUT.relative_to(ROOT)}: {len(names)} files')
     digest = hashlib.sha256(OUTPUT.read_bytes()).hexdigest()

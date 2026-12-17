@@ -1,9 +1,26 @@
 .list {
+    container-type: inline-size;
     min-height: 0;
     overflow-y: auto;
     padding: 0 12px 8px;
     scrollbar-width: thin;
     font-size: 14px;
+    &[aria-busy='true'] { overflow: hidden; }
+    &[aria-busy='false'] { animation: var(--content-reveal, none); }
+}
+
+.placeholders {
+    mask-image: linear-gradient(black 55%, transparent);
+    max-height: 100%;
+    overflow: hidden;
+    > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 14px;
+        height: 42px;
+        > span:last-child { opacity: .65; }
+    }
 }
 
 .note {
@@ -80,11 +97,16 @@
         color: var(--text-second-color);
     }
 
+    @container (max-width: 244px) {
+        &:hover time, &:focus-within time { display: none; }
+        @media (hover: none), (pointer: coarse) { time { display: none; } }
+    }
+
     @media (hover: hover) and (pointer: fine) {
         &:not(:hover):not(:focus-within) {
             .action:not([aria-pressed='true']) { opacity: 0; pointer-events: none; }
             // Keep the pin in place when the trash button appears beside it.
-            &:not([data-pinned]) .action { width: 0; overflow: hidden; }
+            &:not([data-pinned]) .action, .archiveAction { width: 0; overflow: hidden; }
         }
     }
 }

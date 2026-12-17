@@ -1,6 +1,7 @@
 import type { RefObject } from 'preact';
 import { memo } from 'preact/compat';
 import { Dropdown } from '@/shared/components/Dropdown';
+import { Skeleton } from '@/shared/components/Skeleton';
 import { IconSuccess } from '@/shared/icons/IconSuccess';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { IconClose } from '@/shared/icons/IconClose';
@@ -13,7 +14,7 @@ import { IconPaperclip } from '@/shared/icons/chat/IconPaperclip';
 import { IconSend } from '@/shared/icons/chat/IconSend';
 import { IconStop } from '@/shared/icons/IconStop';
 import { IconChevronDown } from '@/shared/icons/IconChevronDown';
-import { useChatStore } from '@/shared/store/chat.store';
+import { modelLoading, useChatStore } from '@/shared/store/chat.store';
 import { insertionIndex } from '@/shared/store/queueEdit';
 import { imageTypes, useAttachedFiles } from './_/hooks/useAttachedFiles';
 import { useMessageSubmit } from './_/hooks/useMessageSubmit';
@@ -35,6 +36,10 @@ const ThinkingLevel = memo(function ThinkingLevel() {
     const deferred = useChatStore(s => s.next?.thinkingLevel !== undefined && s.next.thinkingLevel !== s.thinkingLevel);
     const disabled = useChatStore(s => s.pending || s.loading || !!s.connectionError);
     const change = useChatStore(s => s.changeThinking);
+    const loading = useChatStore(modelLoading);
+    if (loading) return <div className={styles.thinking} role="status" aria-label="Загрузка уровня рассуждений">
+        <Skeleton width={94} height={10} />
+    </div>;
     const options = models?.modelList.find(m => m.id === model?.modelId && m.provider === model.provider)?.thinkingLevels;
     if (!options?.length) return null;
     const label = 'Уровень рассуждений';

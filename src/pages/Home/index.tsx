@@ -3,6 +3,8 @@ import { TaskBoard } from '@/shared/components/Chat/_/components/TaskBoard';
 import { Chat } from '@/shared/components/Chat';
 import { PromptInput } from '@/shared/components/PromptInput';
 import { ModelSwitcher } from '@/shared/components/ModelSwitcher';
+import { Skeleton } from '@/shared/components/Skeleton';
+import { useChatsStore } from '@/shared/store/chats.store';
 import FaultyTerminal from '@/shared/components/BGEffect';
 import { useChatRouting } from '@/shared/hooks/useChatRouting';
 import { useDarkMode } from '@/shared/hooks/useDarkMode';
@@ -12,34 +14,17 @@ import { IconPanelRight } from '@/shared/icons/IconPanelRight';
 import { IconSquarePen } from '@/shared/icons/IconSquarePen';
 import { IconClose } from '@/shared/icons/IconClose';
 import { navigateToChat } from '@/shared/utils/navigation';
-import { folderName, useChatsStore } from '@/shared/store/chats.store';
 import { IconFolder } from '@/shared/icons/IconFolder';
-import { IconChevronDown } from '@/shared/icons/IconChevronDown';
-import { Dropdown } from '@/shared/components/Dropdown';
+import { WorkspacePicker } from './_/components/WorkspacePicker';
 import { LinearBlur } from './_/components/LinearBlur';
 import styles from './Home.module.scss';
 
-function Workspace() {
-    const cwd = useChatStore(s => s.cwd);
-    const locked = useChatStore(s => !!s.chatId || s.pending);
-    const folders = useChatsStore(s => s.folders);
-    const label = <><IconFolder /><span dir="rtl"><bdi dir="ltr">{cwd}</bdi></span></>;
-    if (locked) return <div className={styles.workspace} title={cwd}>{label}</div>;
-    return <Dropdown placement="bottom-right" items={folders.map(folder => ({
-        id: folder.key,
-        children: <span className={styles.folderOption} title={folder.path}>{folderName(folder.path)}</span>,
-        rightIcon: folder.path === cwd ? '✓' : undefined,
-        onSelect: () => {
-            if (folder.path === cwd) return;
-            history.replaceState({ cwd: folder.path }, '', '/');
-            useChatStore.setState({ cwd: folder.path, model: null, thinkingLevel: '' });
-        },
-    }))} trigger={({ isOpen, toggle, ref }) => (
-        <button ref={ref} className={styles.workspace} aria-expanded={isOpen} onClick={toggle}
-            aria-label={`Рабочая папка: ${cwd}`} title={cwd}>
-            {label}<IconChevronDown />
-        </button>
-    )} />;
+function ChatDirectory() {
+    const cwd = useChatStore(s => s.chatId ? s.cwd : null);
+    const loading = useChatsStore(s => s.loading);
+    return cwd && <div className={styles.workspace} title={loading ? undefined : cwd} aria-busy={loading}>
+        <IconFolder />{loading ? <Skeleton width={176} /> : <span dir="rtl"><bdi dir="ltr">{cwd}</bdi></span>}
+    </div>;
 }
 
 function Tasks() {
@@ -60,7 +45,7 @@ function TopNavigation() {
                 </div>
             )}
             <ModelSwitcher />
-            <Workspace />
+            <ChatDirectory />
             <Tasks />
         </div>
     );
@@ -101,6 +86,7 @@ export function Home() {
                 }}>
                 {!id && <div className={styles.helloBlock}>
                     <div className={styles.h1Container}><h1>Чем помочь?</h1></div>
+                    <WorkspacePicker />
                 </div>}
                 <div className={styles.promptInputContainer}>
                     <ChatAlert />

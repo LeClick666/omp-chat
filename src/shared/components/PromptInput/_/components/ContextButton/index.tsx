@@ -1,8 +1,9 @@
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { UsageRing } from '@/shared/components/UsageRing';
+import { Skeleton } from '@/shared/components/Skeleton';
 import { useProviderUsage } from '@/shared/hooks/useProviderUsage';
 import type { UsageWindow } from '@/shared/services/omp';
-import { useChatStore } from '@/shared/store/chat.store';
+import { modelLoading, useChatStore } from '@/shared/store/chat.store';
 import { useUIStore } from '@/shared/store/ui.store';
 import { accountLabel, percent, resetAt, resetTime } from '@/shared/utils/usage';
 import { contextStats } from './context';
@@ -17,7 +18,9 @@ function useContextInfo() {
     const option = models?.modelList.find(m => m.id === model?.modelId && m.provider === model.provider);
     const usage = useChatStore(s => s.contextUsage);
     const newChat = useChatStore(s => !s.chatId);
+    const loading = useChatStore(modelLoading);
     return {
+        loading,
         model: option?.name ?? model?.modelId, provider: model?.provider, maxOutput: option?.maxTokens,
         ...contextStats(usage, option?.contextWindow, newChat),
     };
@@ -36,15 +39,25 @@ function Quota({ label, usage, generatedAt }: { label: string; usage: UsageWindo
     </div>;
 }
 
+function MeterSkeleton() {
+    return <>
+        <div className={styles.row}><Skeleton width="60%" /><Skeleton width={36} /></div>
+        <Skeleton height={5} />
+    </>;
+}
+
 function ProviderLimits({ provider }: { provider: string }) {
     const { data, failed } = useProviderUsage();
     const [account, setAccount] = useState(0);
-    if (failed) return <p role="alert">Не удалось загрузить лимиты провайдера.</p>;
-    if (!data) return <p role="status">Загружаю лимиты…</p>;
+    if (failed && !data) return <p role="alert">Не удалось загрузить лимиты провайдера.</p>;
+    if (!data) return <div className={styles.meters} role="status" aria-label="Загрузка лимитов провайдера">
+        <MeterSkeleton /><MeterSkeleton />
+    </div>;
     const reports = data.reports.filter(r => r.provider === provider && (r.fiveHour || r.sevenDay || r.monthly));
     const report = reports[account] ?? reports[0];
     if (!report) return <p>Провайдер не передал данные о лимитах.</p>;
     return <>
+        {failed && <p role="alert">Не удалось обновить лимиты. Показаны последние данные.</p>}
         {reports.length > 1 && <select aria-label="Аккаунт провайдера" value={account}
             onChange={event => setAccount(Number(event.currentTarget.value))}>
             {reports.map((item, index) => {
@@ -87,29 +100,31 @@ function CompactButton() {
 }
 
 function ContextDetails() {
-    const { model, provider, used, free, capacity, maxOutput, estimated, fill } = useContextInfo();
-    const loading = useChatStore(s => s.loading);
+    const { model, provider, used, free, capacity, maxOutput, estimated, fill, loading } = useContextInfo();
+    const busy = loading && (used == null || !capacity);
     const autoCompact = useUIStore(s => s.autoCompact);
     return <div className={styles.panel} data-swipe-ignore="true">
-        <section>
-            <div className={styles.row}><h3>Контекст чата</h3><span>{model}</span></div>
-            <div className={styles.row}>
-                <span>{used != null ? tokens.format(used) : '—'} из {capacity ? tokens.format(capacity) : '—'} токенов</span>
-                <b>{fill !== null ? `${fill}%` : '—'}</b>
-            </div>
-            <div className={styles.bar}><div style={{ width: `${fill ?? 0}%` }} /></div>
-            {free !== null && <div className={styles.row}>
-                <span>Свободно</span><b>{tokens.format(free)}</b>
+        <section aria-busy={busy}>
+            <div className={styles.row}><h3>Контекст чата</h3>{busy ? <Skeleton width={90} /> : <span>{model}</span>}</div>
+            {busy ? <MeterSkeleton /> : <>
+                <div className={styles.row}>
+                    <span>{used != null ? tokens.format(used) : '—'} из {capacity ? tokens.format(capacity) : '—'} токенов</span>
+                    <b>{fill !== null ? `${fill}%` : '—'}</b>
+                </div>
+                <div className={styles.bar}><div style={{ width: `${fill ?? 0}%` }} /></div>
+            </>}
+            {(busy || free !== null) && <div className={styles.row}>
+                <span>Свободно</span>{busy ? <Skeleton width={55} /> : <b>{tokens.format(free!)}</b>}
             </div>}
-            {maxOutput != null && <div className={styles.row}>
-                <span>Максимум на ответ</span><b>{tokens.format(maxOutput)}</b>
+            {(busy || maxOutput != null) && <div className={styles.row}>
+                <span>Максимум на ответ</span>{busy ? <Skeleton width={50} /> : <b>{tokens.format(maxOutput!)}</b>}
             </div>}
             <div className={styles.row}><span>Автокомпакт</span><b>при {autoCompact}%</b></div>
             {estimated && <p>Оценка по последним сохранённым данным чата.</p>}
-            {used == null && <p>{loading ? 'Загружаю контекст…' : 'Расход контекста пока неизвестен.'}</p>}
+            {!busy && used == null && <p>Расход контекста пока неизвестен.</p>}
             <CompactButton />
         </section>
-        {provider && <section>
+        {!busy && provider && <section>
             <div className={styles.row}><h3>Лимиты провайдера</h3><span>{provider}</span></div>
             <ProviderLimits key={provider} provider={provider} />
         </section>}
@@ -117,7 +132,7 @@ function ContextDetails() {
 }
 
 export function ContextButton() {
-    const { fill } = useContextInfo();
+    const { fill, loading } = useContextInfo();
     const label = fill === null ? 'Контекст и лимиты' : `Контекст и лимиты · занято ${fill}%`;
     const id = useId();
     const [open, setOpen] = useState(false);
@@ -143,14 +158,20 @@ export function ContextButton() {
             box.style.setProperty('--available', `${flip ? below : above}px`);
         };
         position();
+        // Re-anchor when the effort label replaces its skeleton or changes width.
+        const toolbar = new ResizeObserver(position);
+        toolbar.observe(button.parentElement!);
         window.addEventListener('resize', position);
-        return () => window.removeEventListener('resize', position);
+        return () => {
+            toolbar.disconnect();
+            window.removeEventListener('resize', position);
+        };
     }, [open]);
 
     return <>
         <button ref={trigger} type="button" className={styles.trigger} aria-label={label}
             aria-haspopup="dialog" aria-expanded={open} popovertarget={id}>
-            <UsageRing fill={fill} />
+            {loading && fill === null ? <Skeleton width={18} height={18} /> : <UsageRing fill={fill} />}
         </button>
         <div ref={hint} id={id} role="dialog" aria-label="Контекст и лимиты" className={styles.hint}
             popover="auto" onToggle={event => setOpen(event.currentTarget.matches(':popover-open'))}>

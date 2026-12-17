@@ -4,6 +4,7 @@ import { memo } from 'preact/compat';
 import { useChatStore } from '@/shared/store/chat.store';
 import { useAskStore } from '@/shared/store/ask.store';
 import type { ChatMessage, Entry, ToolStep, WorkStep } from '@/shared/store/streaming.store';
+import { Skeleton } from '@/shared/components/Skeleton';
 import { Activity, replyActivity } from './_/components/Activity';
 import { Message } from './_/components/Message';
 import { ReasoningBlock } from './_/components/Message/_/components/ReasoningBlock';
@@ -69,6 +70,19 @@ function animateSend(bubble: HTMLDivElement, origin: DOMRect, viewport: DOMRect)
     ], { duration: 420 });
 }
 
+const HistorySkeleton = memo(function HistorySkeleton() {
+    return <div className={styles.historySkeleton} role="status" aria-label="Загрузка истории чата">
+        <div className={styles.bubble}><Skeleton /></div>
+        <div className={styles.lines}>
+            <Skeleton width="84%" /><Skeleton width="96%" /><Skeleton width="65%" />
+        </div>
+        <div className={styles.bubble}><Skeleton /><Skeleton width="57%" /></div>
+        <div className={styles.lines}>
+            <Skeleton width="95%" /><Skeleton width="78%" /><Skeleton width="90%" /><Skeleton width="43%" />
+        </div>
+    </div>;
+});
+
 export function Chat({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) {
     const messages = useChatStore(s => s.messages);
     const submitted = useChatStore(s => s.submitted);
@@ -111,16 +125,18 @@ export function Chat({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) {
 
     return (
         <>
-            <div ref={container} className={styles.chat}
+            <div ref={container} className={styles.chat} aria-busy={loading}
                 onScroll={({ currentTarget: el }) => { follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
                 <div ref={content} className={styles.content}>
-                    <History messages={messages} count={messages.length - (tail ? 1 : 0)}
-                        submitted={submitted} lastBubble={lastBubble} />
-                    {running && !!steps?.length && <ReasoningBlock key="live" steps={steps} liveFrom={tail?.steps.length ?? 0} />}
-                    {partial?.message && <Message message={partial.message} streaming />}
-                    {(loading || running || compacting) && <Activity kind={
-                        loading ? 'loading' : waiting ? 'waiting' : compacting ? 'compacting' : replyActivity(activeTools, partial)
-                    } />}
+                    {loading ? <HistorySkeleton /> : <>
+                        <History messages={messages} count={messages.length - (tail ? 1 : 0)}
+                            submitted={submitted} lastBubble={lastBubble} />
+                        {running && !!steps?.length && <ReasoningBlock key="live" steps={steps} liveFrom={tail?.steps.length ?? 0} />}
+                        {partial?.message && <Message message={partial.message} streaming />}
+                        {(running || compacting) && <Activity kind={
+                            waiting ? 'waiting' : compacting ? 'compacting' : replyActivity(activeTools, partial)
+                        } />}
+                    </>}
                 </div>
             </div>
             {!!messages.length && <ScrollDown chatContainerRef={container} messages={messages} />}

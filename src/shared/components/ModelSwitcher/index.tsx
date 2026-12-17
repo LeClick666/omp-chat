@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { Skeleton } from '@/shared/components/Skeleton';
 import { IconChevronDown } from '@/shared/icons/IconChevronDown';
 import { IconClose } from '@/shared/icons/IconClose';
 import { IconSearch } from '@/shared/icons/IconSearch';
@@ -6,7 +7,7 @@ import { IconSuccess } from '@/shared/icons/IconSuccess';
 import { IconAI } from '@/shared/icons/providers/IconAI';
 import marks from '@/shared/icons/providers/brands.svg';
 import type { ModelOption } from '@/shared/services/omp';
-import { useChatStore } from '@/shared/store/chat.store';
+import { modelLoading, useChatStore } from '@/shared/store/chat.store';
 import { modelGroups, searchModels, type ModelGroup } from './catalog';
 import { providerInfo } from './providers';
 import styles from './ModelSwitcher.module.scss';
@@ -106,6 +107,7 @@ export function ModelSwitcher() {
     const reload = useChatStore(s => s.loadModels);
     const selected = useChatStore(s => s.next?.model ?? s.model) ?? models?.defaultModel;
     const deferred = useChatStore(s => !!s.next?.model);
+    const loading = useChatStore(modelLoading);
     const disabled = useChatStore(s => s.pending || s.loading || !!s.connectionError);
     const changeModel = useChatStore(s => s.changeModel);
     const id = useId();
@@ -148,9 +150,14 @@ export function ModelSwitcher() {
         };
     }, [open, disabled, models]);
 
+    if (loading) {
+        return <div className={styles.trigger} role="status" aria-label="Загрузка модели">
+            <Skeleton width={20} height={20} radius={6} /><Skeleton width={124} />
+        </div>;
+    }
     if (!models?.modelList.length) {
         return <button className={styles.trigger} title={error ?? undefined} onClick={reload}>
-            {error ? 'Повторить загрузку моделей' : models ? 'Нет моделей OMP' : 'Загружаю модели…'}
+            {error ? 'Повторить загрузку моделей' : 'Нет моделей OMP'}
         </button>;
     }
     const active = models.modelList.find(m => m.id === selected?.modelId && m.provider === selected.provider);

@@ -5,7 +5,7 @@ import { todoTool } from '@/shared/store/taskPlan';
 import styles from './Activity.module.scss';
 
 const labels = {
-    loading: 'Загрузка чата', thinking: 'Думает', answering: 'Пишет ответ', waiting: 'Ожидает вашего ответа',
+    thinking: 'Думает', answering: 'Пишет ответ', waiting: 'Ожидает вашего ответа',
     compacting: 'Сжимает контекст', working: 'Работает', parallel: 'Выполняет действия', planning: 'Обновляет план',
     reading: 'Читает', searching: 'Ищет в проекте', browsing: 'Ищет в интернете',
     coding: 'Пишет код', executing: 'Выполняет код', command: 'Готовит команду', terminal: 'Выполняет команду в терминале',
@@ -51,7 +51,7 @@ const rays = 'M12 2.5v5.8M12 21.5v-5.8M2.5 12h5.8M21.5 12h-5.8';
 
 function Glyph({ kind }: { kind: Kind }) {
     switch (kind) {
-        case 'thinking': case 'loading':
+        case 'thinking':
             return <g className={styles.bloom} stroke-width="2.8">
                 <path d={rays} />
                 <g transform="rotate(45 12 12)"><path d={rays} /></g>
@@ -105,7 +105,7 @@ export const Activity = memo(function Activity({ kind }: { kind: Kind }) {
             const timer = window.setTimeout(() => setVisible(kind), holdUntil.current - now);
             return () => window.clearTimeout(timer);
         }
-        holdUntil.current = kind === 'loading' || kind === 'waiting' || kind === 'compacting' || kind === 'answering'
+        holdUntil.current = kind === 'waiting' || kind === 'compacting' || kind === 'answering'
             ? 0 : now + 600;
         setVisible(kind);
     }, [kind]);

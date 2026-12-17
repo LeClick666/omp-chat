@@ -20,7 +20,8 @@
     max-height: calc(100dvh - 24px);
     object-fit: contain;
     border-radius: 12px;
-    animation: var(--surface-open, none);
+    &[aria-busy='true'] { width: min(70vw, 70dvh); aspect-ratio: 4 / 3; }
+    &[aria-busy='false'] { animation: var(--surface-open, none); }
     cursor: default;
 }
 
