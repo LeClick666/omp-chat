@@ -48,7 +48,7 @@ export type Session = RunningSession & {
 };
 export type TodoPhase = {
     name: string;
-    tasks: { content: string; status: 'pending' | 'in_progress' | 'completed' | 'cancelled' }[];
+    tasks: { content: string; status: 'pending' | 'in_progress' | 'completed' | 'cancelled' | 'abandoned' | 'blocked' }[];
 };
 export type ImageBlock = { type: 'image'; data: string; mimeType: string };
 export type AgentState = {
@@ -56,6 +56,7 @@ export type AgentState = {
     isPromptRunning: boolean;
     isCompacting: boolean;
     isBashRunning: boolean;
+    todoPhases?: TodoPhase[];
     contextUsage?: ContextUsage;
     queuedMessages?: { followUp: string[] };
     followUpMode?: string;
@@ -67,12 +68,18 @@ export type ToolCall = { type: 'toolCall'; partialJson?: string } & (
 );
 export type Block = ImageBlock | { type: 'text'; text: string } | ToolCall
     | { type: 'thinking'; summary?: boolean; thinking: string; duration?: number };
-export type ToolOutput = { content?: string | Block[]; isError?: boolean; details?: { diff?: string } };
+export type ToolOutput = {
+    content?: string | Block[];
+    isError?: boolean;
+    details?: { diff?: string; op?: string; phases?: TodoPhase[]; uncommitted?: 'refused' | 'stale'; tokensAfter?: number };
+};
 export type OmpMessage = ToolOutput & {
     role: string;
     customType?: string;
-    usage?: { totalTokens: number };
-    details?: { tokensAfter?: number };
+    usage?: { totalTokens?: number; output?: number };
+    timestamp?: number;
+    completedAt?: number;
+    duration?: number;
     errorMessage?: string;
     toolCallId?: string;
     toolName?: string;

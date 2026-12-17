@@ -126,7 +126,8 @@
         @media (prefers-reduced-motion: no-preference) { animation: spin 1s linear infinite; }
     }
 }
-.cancelled { text-decoration: line-through; }
+.cancelled, .abandoned { text-decoration: line-through; }
+.blocked .mark { border-style: dashed; }
 
 @media (prefers-reduced-motion: no-preference) {
     .board[data-live] .heading {

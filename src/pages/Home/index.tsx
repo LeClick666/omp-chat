@@ -43,7 +43,7 @@ function Workspace() {
 }
 
 function Tasks() {
-    const plan = useChatStore(s => s.submitted ? null : s.taskPlan);
+    const plan = useChatStore(s => s.taskPlan);
     const running = useChatStore(s => s.running && !s.compacting);
     return plan && <TaskBoard key={`${plan.id}:${running}`} phases={plan.phases} running={running} />;
 }

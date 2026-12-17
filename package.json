@@ -1,6 +1,6 @@
 {
   "name": "omp-web",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Local desktop chat for OMP Web with live tasks, interactive questions and a prompt queue.",
   "license": "MIT",
   "repository": {
@@ -22,6 +22,7 @@
   "dependencies": {
     "emoji-datasource-apple": "16.0.0",
     "fflate": "0.8.4",
+    "gpt-tokenizer": "4.1.2",
     "highlight.js": "^11.11.1",
     "katex": "^0.16.22",
     "preact": "^10.27.2",

@@ -6,7 +6,10 @@ import type { TodoPhase } from '@/shared/services/omp';
 import { useUIStore } from '@/shared/store/ui.store';
 import styles from './TaskBoard.module.scss';
 
-const labels = { pending: 'В очереди', in_progress: 'В работе', completed: 'Готово', cancelled: 'Отменено' };
+const labels = {
+    pending: 'В очереди', in_progress: 'В работе', completed: 'Готово',
+    cancelled: 'Отменено', abandoned: 'Отменено', blocked: 'Заблокировано',
+};
 
 export const TaskBoard = memo(function TaskBoard({ phases, running }: { phases: TodoPhase[]; running: boolean }) {
     const [expanded, setExpanded] = useState<boolean>();

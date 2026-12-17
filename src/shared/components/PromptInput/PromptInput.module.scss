@@ -153,6 +153,21 @@
     }
 }
 
+.generationSpeed {
+    position: absolute;
+    top: calc(100% + 10px);
+    inset-inline: 0;
+    width: fit-content;
+    margin-inline: auto;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-second-color);
+    opacity: .7;
+    user-select: none;
+}
+
 .effortBars {
     display: flex;
     align-items: flex-end;

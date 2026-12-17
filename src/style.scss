@@ -9,7 +9,8 @@
 	--sidebar-width: 300px;
 	--chat-top-padding: 90px;
 	--prompt-input-height: 110px;
-	--chat-bottom-padding: calc(var(--prompt-input-height) + 24px);
+	--prompt-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+	--chat-bottom-padding: calc(var(--prompt-input-height) + var(--prompt-bottom));
 
 	--content-left-padding: var(--sidebar-width);
 	--content-width: calc(100% - var(--sidebar-width));

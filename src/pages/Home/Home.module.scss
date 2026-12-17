@@ -104,13 +104,13 @@
                 transform: translate(-50%, 50%);
             }
             100% {
-                bottom: 24px;
+                bottom: var(--prompt-bottom);
                 transform: translateX(-50%);
             }
         }
 
         &.onBottom {
-            bottom: 24px;
+            bottom: var(--prompt-bottom);
             transform: translateX(-50%);
         }
 

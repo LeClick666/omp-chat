@@ -2,11 +2,12 @@ import type { RefObject } from 'preact';
 import { memo } from 'preact/compat';
 import { Dropdown } from '@/shared/components/Dropdown';
 import { IconSuccess } from '@/shared/icons/IconSuccess';
-import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { IconClose } from '@/shared/icons/IconClose';
 import { IconImage } from '@/shared/icons/IconImage';
 import { usePromptDraft } from '@/shared/hooks/usePromptDraft';
 import { linksIn } from '@/shared/utils/links';
+import { averageRate, type Generation } from '@/shared/utils/tokenRate';
 import { IconArrowUp } from '@/shared/icons/IconArrowUp';
 import { IconPaperclip } from '@/shared/icons/chat/IconPaperclip';
 import { IconSend } from '@/shared/icons/chat/IconSend';
@@ -82,6 +83,47 @@ const PromptQueue = memo(function PromptQueue() {
             </li>)}
         </ol>
     </section>;
+});
+
+const GenerationSpeed = memo(function GenerationSpeed() {
+    const saved = useChatStore(s => s.generation);
+    const reply = useChatStore(s => s.running && !s.compacting && !s.connectionError && !s.error && s.partial?.message?.message
+        ? s.partial.message.id : null);
+    const [live, setLive] = useState<Generation | null>(null);
+
+    useLayoutEffect(() => {
+        if (!reply) return;
+        setLive(null);
+        let closed = false;
+        let timer: number;
+        // Only the in-flight answer needs a local estimate. Once committed,
+        // its provider usage and duration are already included in the history.
+        void import('gpt-tokenizer/encoding/o200k_base').then(({ createIncrementalCounter }) => {
+            if (closed) return;
+            const counter = createIncrementalCounter({ disallowedSpecial: new Set<string>() });
+            let previous = '';
+            timer = window.setInterval(() => {
+                const partial = useChatStore.getState().partial;
+                if (!partial?.message || partial.message.id !== reply) return;
+                const text = partial.message.message;
+                if (text === previous) return;
+                previous = text;
+                const duration = Date.now() - partial.startedAt;
+                if (duration > 0) setLive({ tokens: counter.update(text), duration });
+            }, 500);
+        }, error => console.warn('Не удалось загрузить счётчик токенов', error));
+        return () => {
+            closed = true;
+            clearInterval(timer);
+        };
+    }, [reply]);
+
+    const estimate = reply || !saved ? live : null;
+    const rate = averageRate(saved, estimate);
+    if (rate === null) return null;
+    return <small className={styles.generationSpeed} title="Средняя скорость генерации в этом чате">
+        {estimate && '≈ '}{rate.toFixed(1).replace('.', ',')} ток/с
+    </small>;
 });
 
 function DraftLinks({ value }: { value: string }) {
@@ -178,6 +220,7 @@ export function PromptInput({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) 
                         aria-label={sendLabel} title={sendLabel}><IconArrowUp /></button>}
                 </div>
             </div>
+            <GenerationSpeed />
         </div>
     );
 }

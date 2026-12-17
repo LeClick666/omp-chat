@@ -128,13 +128,16 @@ src/shared/store/chats.store.ts
 src/shared/store/completion.store.ts
 src/shared/store/modal.store.ts
 src/shared/store/streaming.store.ts
+src/shared/store/taskPlan.ts
 src/shared/store/ui.store.ts
 src/shared/store/updates.store.ts
 src/shared/utils/links.ts
 src/shared/utils/navigation.ts
 src/shared/utils/throttle.ts
+src/shared/utils/tokenRate.ts
 src/shared/utils/usage.ts
 src/style.scss
+tests/taskPlan.test.ts
 tests/updates.test.ts
 tsconfig.json
 vite.config.ts

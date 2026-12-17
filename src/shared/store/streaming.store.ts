@@ -16,7 +16,7 @@ export type ToolStep = RunningTool & {
 export type WorkStep = ToolStep | { kind: 'summary'; text: string; duration?: number };
 export type WorkGroup = { role: 'work'; id: string; steps: WorkStep[] };
 export type Entry = ChatMessage | WorkGroup;
-export type LiveReply = { message: ChatMessage | null; steps: WorkStep[] };
+export type LiveReply = { message: ChatMessage | null; steps: WorkStep[]; startedAt: number };
 
 export function toChatMessage(id: string, source: OmpMessage): ChatMessage | null {
     const { role, content } = source;
@@ -112,8 +112,10 @@ export function appendHistory(previous: Entry[], { context, mode }: Snapshot): E
 export class StreamingMessage {
     private id: string | null = null;
     private blocks: Block[] = [];
+    private startedAt = 0;
 
     reset(id: string | null = null, message?: OmpMessage | null) {
+        if (id && id !== this.id) this.startedAt = message?.timestamp ?? Date.now();
         this.id = id;
         const content = message?.content;
         this.blocks = Array.isArray(content) ? content : content ? [{ type: 'text', text: content }] : [];
@@ -173,6 +175,6 @@ export class StreamingMessage {
             const step = workStep(block, true);
             if (step) steps.push(step);
         }
-        return message || steps.length ? { message, steps } : null;
+        return message || steps.length ? { message, steps, startedAt: this.startedAt } : null;
     }
 }

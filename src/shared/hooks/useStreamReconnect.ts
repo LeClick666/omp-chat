@@ -1,18 +1,21 @@
 import {
     agent, errorText, getContext, request, type AgentState, type ContextUsage, type Cursor,
-    type ImageBlock, type Model, type TodoPhase, type Update,
+    type ImageBlock, type Model, type Update,
 } from '@/shared/services/omp';
 import { appendHistory, StreamingMessage, type Entry, type LiveReply, type ToolStep } from '@/shared/store/streaming.store';
+import { TaskPlans, type TaskPlan } from '@/shared/store/taskPlan';
+import { generationHistory, type Generation } from '@/shared/utils/tokenRate';
 import { subscribeEvents } from './useAskSSE';
 
 export type Transcript = {
     messages: Entry[];
+    generation: Generation | null;
     partial: LiveReply | null;
     running: boolean;
     compacting: boolean;
     queue: string[];
     activeTools: ToolStep[];
-    taskPlan: { id: string; phases: TodoPhase[] } | null;
+    taskPlan: TaskPlan | null;
     model: Model | null;
     contextUsage: ContextUsage | null;
     thinkingLevel: string;
@@ -22,26 +25,11 @@ export type Transcript = {
 };
 
 export interface SessionStream {
+    beginPrompt(): void;
     sync(): Promise<void>;
     refresh(): void;
     enqueue(text: string, images: ImageBlock[]): Promise<void>;
     close(): void;
-}
-
-// OMP returns the session's last plan even for a prompt that has no tasks.
-// Only a successful creation in this prompt owns the panel, not a view or a
-// progress update. Keep its identity through subsequent appends and status changes.
-function promptPlanId(messages: Entry[]) {
-    const user = messages.findLastIndex(entry => entry.role === 'user');
-    if (user < 0) return;
-    for (let i = user + 1; i < messages.length; i++) {
-        const entry = messages[i];
-        if (entry.role !== 'work') continue;
-        for (const step of entry.steps) {
-            if (step.kind !== 'tool' || step.toolName !== 'todo' || step.status !== 'complete') continue;
-            if (step.args?.op === 'init' || step.args?.op === 'append') return step.toolCallId;
-        }
-    }
 }
 
 export function watchSession(id: string, publish: (state: Partial<Transcript>) => void, refreshList: () => void): SessionStream {
@@ -50,8 +38,8 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
     const partial = new StreamingMessage();
     const tools = new Map<string, ToolStep>();
     let messages: Entry[] = [];
-    let planId: string | undefined;
-    let previousPlanId: string | undefined;
+    let generation: Generation | null = null;
+    const plans = new TaskPlans();
     let cursor: Cursor | undefined;
     let lastTokens: number | null = null;
     let usageCursor: Update['web'];
@@ -67,13 +55,17 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
     let frame = 0;
     let toolFrame = 0;
 
-    // A user message may reach the stream before its history entry. Ignore
-    // snapshots still pointing to the previous plan during that gap.
     function beginPrompt() {
-        if (planId && planId !== previousPlanId) {
-            previousPlanId = planId;
-            publish({ taskPlan: null });
-        }
+        plans.beginPrompt();
+        publish({ taskPlan: null });
+    }
+
+    function finishTodo(step: ToolStep) {
+        if (!plans.complete(step)) return;
+        // An in-flight agent response may still refer to the previous plan.
+        stateVersion++;
+        usageCursor = undefined;
+        publish({ taskPlan: plans.current });
     }
 
     function publishTools() {
@@ -96,12 +88,13 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
         const beforeQueue = queueVersion;
         usageCursor = position;
         try {
-            const { state } = await request<{ state?: AgentState }>(`agent/${encodeURIComponent(id)}`, 'GET', undefined, signal);
+            const { state } = await request<{ state?: AgentState }>(`agent/${encodeURIComponent(id)}?systemPrompt=0`, 'GET', undefined, signal);
             if (signal.aborted || version !== stateVersion) return;
             followUpMode = state?.followUpMode;
             if (queueVersion === beforeQueue) publishQueue(state?.queuedMessages?.followUp);
             const usage = state?.contextUsage;
-            publish({ contextUsage: usage ?? (lastTokens === null ? null : { tokens: lastTokens }) });
+            plans.reconcile(state?.todoPhases);
+            publish({ contextUsage: usage ?? (lastTokens === null ? null : { tokens: lastTokens }), taskPlan: plans.current });
         } catch (error) {
             if (signal.aborted || version !== stateVersion) return;
             usageCursor = undefined;
@@ -140,6 +133,7 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
                 if (signal.aborted) return;
                 const { context, live } = snapshot;
                 messages = appendHistory(messages, snapshot);
+                generation = generationHistory(generation, snapshot);
                 // Each assistant request already counts its input and cache. Summing
                 // turns would count the preceding conversation many times.
                 const last = context.messages.findLast(message =>
@@ -153,11 +147,9 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
                     continue;
                 }
                 conflicts = 0;
-                const phases = live?.todoPhases ?? context.todoPhases;
-                planId = phases?.length ? promptPlanId(messages) : undefined;
+                plans.restore(messages, live?.todoPhases, context.todoPhases);
                 const change: Partial<Transcript> = {
-                    messages, loading: false, connectionError: null,
-                    taskPlan: planId && planId !== previousPlanId && phases ? { id: planId, phases } : null,
+                    messages, generation, loading: false, connectionError: null, taskPlan: plans.current,
                 };
                 if (!live) {
                     usageCursor = undefined;
@@ -247,21 +239,36 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
                 if (!toolName) break;
                 const finished = event.type === 'tool_execution_end';
                 const failed = event.isError || event.result?.isError;
-                tools.set(toolCallId, {
+                const step: ToolStep = {
                     kind: 'tool', toolCallId, toolName,
                     status: finished ? (failed ? 'error' : 'complete') : 'running',
                     args: event.args ?? current?.args,
                     partialResult: event.partialResult ?? current?.partialResult,
                     result: event.result,
-                });
+                };
+                tools.set(toolCallId, step);
                 publishTools();
-                if (finished) scheduleSync();
+                if (finished) {
+                    finishTodo(step);
+                    scheduleSync();
+                }
                 break;
             }
-            case 'message_end':
-                if (typeof event.message === 'object' && event.message.role === 'toolResult') scheduleSync();
-                else void sync();
+            case 'message_end': {
+                const result = event.message;
+                if (typeof result === 'object' && result.role === 'toolResult') {
+                    // Some transports send the result only on message_end.
+                    if (result.toolCallId && result.toolName && result.details?.phases) {
+                        const call = tools.get(result.toolCallId);
+                        if (!call?.result?.details?.phases) finishTodo({
+                            kind: 'tool', status: result.isError ? 'error' : 'complete', toolCallId: result.toolCallId,
+                            toolName: result.toolName, args: call?.args, result,
+                        });
+                    }
+                    scheduleSync();
+                } else void sync();
                 break;
+            }
             case 'agent_end':
                 if (event.isTerminal === false) break;
                 refreshList();
@@ -275,6 +282,9 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
                 refresh();
                 break;
             case 'todo_auto_clear':
+                beginPrompt();
+                void sync();
+                break;
             case 'todo_reminder':
             case 'prompt_result':
             case 'model_changed':
@@ -292,7 +302,7 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
     window.addEventListener('focus', refresh);
     void sync();
     return {
-        sync, refresh, enqueue,
+        beginPrompt, sync, refresh, enqueue,
         close() {
             controller.abort();
             disconnect();

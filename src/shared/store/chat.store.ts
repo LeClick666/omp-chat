@@ -30,7 +30,7 @@ type ChatState = Transcript & {
 };
 
 const empty: Transcript = {
-    messages: [], partial: null, running: false, activeTools: [], taskPlan: null, model: null, contextUsage: null,
+    messages: [], generation: null, partial: null, running: false, activeTools: [], taskPlan: null, model: null, contextUsage: null,
     thinkingLevel: '', loading: false, error: null, connectionError: null, compacting: false, queue: [],
 };
 
@@ -151,6 +151,9 @@ export const useChatStore = create<ChatState>((set, get) => {
                 const submitted = get().messages.length > before ? null : toChatMessage('submitted', {
                     role: 'user', content: images.length ? [{ type: 'text', text }, ...images] : text,
                 });
+                // The command can be acknowledged before agent_start. Clear
+                // the old board now, but don't mask new live tasks until disk sync.
+                if (submitted && !get().running) stream?.beginPrompt();
                 set({ chatId: id, running: true, submitted, shouldAnimateChat: !chatId });
                 if (stream) void stream.sync();
                 else stream = watchSession(id, publish, refresh);

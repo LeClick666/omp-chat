@@ -4,6 +4,7 @@ import { IconBrain } from '@/shared/icons/IconBrain';
 import { IconChevronDown } from '@/shared/icons/IconChevronDown';
 import { useUIStore } from '@/shared/store/ui.store';
 import type { WorkStep } from '@/shared/store/streaming.store';
+import { showWorkStep } from '@/shared/store/taskPlan';
 import { ToolActivity } from '../../../../ToolActivity';
 import { Unfold } from '../../../../Unfold';
 import styles from './ReasoningBlock.module.scss';
@@ -14,7 +15,8 @@ export const ReasoningBlock = memo(function ReasoningBlock({ steps, live = false
     const display = useUIStore(s => s.toolDisplay);
     const [expanded, setExpanded] = useState(live);
     const [showAll, setShowAll] = useState(!live);
-    const visible = display === 'hidden' ? steps.filter(s => s.kind === 'summary') : steps;
+    const visible = display === 'hidden' ? steps.filter(s => s.kind === 'summary')
+        : steps.every(showWorkStep) ? steps : steps.filter(showWorkStep);
     if (!visible.length) return null;
     let start = showAll ? 0 : Math.max(0, visible.length - recentCount);
     if (start) {

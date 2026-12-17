@@ -1,12 +1,17 @@
 # OMP Chat — локальный чат с рабочего стола
 
-Подключитесь к своим сессиям OMP Web, следите за задачами агента и отправляйте следующие запросы, не дожидаясь завершения ответа.
+**Что нового в 0.1.2**
+
+- Задачи снова появляются справа, даже если провайдер передал список без команды `init` или результат пришёл раньше истории. Выполненные вызовы Todo не дублируются в «Ходе работы». Ошибки по-прежнему видны.
+- Под полем ввода теперь остаётся средняя скорость генерации за весь чат в токенах в секунду.
+
+Если OMP Chat уже установлен, нажмите **Обновить** над лимитами аккаунтов. Заново настраивать провайдера не нужно.
 
 ![OMP Chat: демонстрационный диалог «Горизонты» с тремя горными пейзажами](assets/cover.webp)
 
 ## Установить
 
-Скачайте [**omp-web-source.zip**](https://github.com/LeClick666/omp-chat/releases/download/v0.1.1/omp-web-source.zip) и распакуйте папку `omp-web` целиком. Для всех систем используется один архив. [Инструкция и проверка SHA-256](https://github.com/LeClick666/omp-chat/blob/v0.1.1/README.md#установка).
+Скачайте [**omp-web-source.zip**](https://github.com/LeClick666/omp-chat/releases/download/v0.1.2/omp-web-source.zip) и распакуйте папку `omp-web` целиком. Для всех систем используется один архив. [Инструкция и проверка SHA-256](https://github.com/LeClick666/omp-chat/blob/v0.1.2/README.md#установка).
 
 | Windows x64 | macOS Intel / Apple Silicon | Linux x64 / arm64 с glibc |
 | --- | --- | --- |
@@ -38,4 +43,4 @@
 
 Приложение рассчитано на доверенный компьютер. Не открывайте порты в интернет и не передавайте ключи провайдеров в чат. Подробные инструкции, требования и решение проблем — в `README.md` внутри ZIP. Для проверки файла приложен `omp-web-source.zip.sha256`.
 
-[Код под MIT](https://github.com/LeClick666/omp-chat/blob/v0.1.1/LICENSE) · [Сторонние материалы](https://github.com/LeClick666/omp-chat/blob/v0.1.1/THIRD_PARTY_NOTICES.md) · [Обратная связь](https://github.com/LeClick666/omp-chat/issues)
+[Код под MIT](https://github.com/LeClick666/omp-chat/blob/v0.1.2/LICENSE) · [Сторонние материалы](https://github.com/LeClick666/omp-chat/blob/v0.1.2/THIRD_PARTY_NOTICES.md) · [Обратная связь](https://github.com/LeClick666/omp-chat/issues)
