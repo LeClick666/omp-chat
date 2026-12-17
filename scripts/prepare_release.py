@@ -14,7 +14,7 @@ OUTPUT = ROOT / 'release/omp-web-source.zip'
 MEDIA = {
     'public/icon.png': '6318da7667042a080cfd83630c71919f12be5edf6269875fe6b3aa7fd058032a',
     'assets/app.ico': 'df218e40a81327ca5ed1d33474fc2c6a4b2fb5f9c4771e41f9b7989633b79330',
-    'assets/cover.webp': 'fa485f125d1667b6e8e42b7d0100b6d52f3d7302b69cdae64d5eb0196fa1a17b',
+    'assets/cover.webp': '7cb1dcfe94bddfac402192770a12e8856cabbe16ce6db1179ae8fb28008b9192',
     'assets/photo.webp': 'd7e67ed9ace9dff566434c03597bf235e70ba1fab42360d1d3360bb1f2c2a829',
     'assets/tasks.webp': '8b3093891a34d191c819c1a091180b7c4d414f6a3189adc1fd3e6169039be216',
     'assets/light.webp': 'fb84269b099a8624dff9b3907ee5b35f660776c32bb243813d3bfe785aabe76f',
