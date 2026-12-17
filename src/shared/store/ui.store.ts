@@ -1,5 +1,6 @@
 // ui.store.ts
 import { create } from 'zustand';
+import { compactThreshold, type CompactThreshold } from './autoCompact';
 
 type Theme = 'system' | 'light' | 'dark' | 'oled';
 type ToolDisplay = 'compact' | 'expanded' | 'hidden';
@@ -10,6 +11,8 @@ type UIState = {
     theme: Theme;
     toolDisplay: ToolDisplay;
     setToolDisplay: (display: ToolDisplay) => void;
+    autoCompact: CompactThreshold;
+    setAutoCompact: (threshold: CompactThreshold) => void;
     imagePreview: string | null;
     toggleSidebar: () => void;
     setSidebarVisible: (visible: boolean, save?: boolean) => void;
@@ -23,6 +26,12 @@ type UIState = {
 const SIDEBAR_STORAGE_KEY = 'sidebarVisible';
 const THEME_STORAGE_KEY = 'theme';
 const TOOL_DISPLAY_KEY = 'toolDisplay';
+const AUTO_COMPACT_KEY = 'omp:autoCompact';
+
+function loadAutoCompact() {
+    try { return compactThreshold(localStorage.getItem(AUTO_COMPACT_KEY)); }
+    catch { return compactThreshold(null); }
+}
 
 function loadToolDisplay(): ToolDisplay {
     try {
@@ -116,6 +125,12 @@ export const useUIStore = create<UIState>((set, get) => ({
     isSidebarVisible: loadSidebarState(),
     isMobile: typeof window !== 'undefined' ? window.innerWidth < 1024 : false,
     theme: loadThemeState(),
+    autoCompact: loadAutoCompact(),
+    setAutoCompact: autoCompact => {
+        set({ autoCompact });
+        try { localStorage.setItem(AUTO_COMPACT_KEY, String(autoCompact)); }
+        catch (error) { console.warn('Не удалось сохранить порог автокомпакта', error); }
+    },
     toolDisplay: loadToolDisplay(),
     setToolDisplay: toolDisplay => {
         set({ toolDisplay });
@@ -194,6 +209,11 @@ export const useUIStore = create<UIState>((set, get) => ({
 
 // Initialize media query listener for mobile detection
 if (typeof window !== 'undefined') {
+    window.addEventListener('storage', event => {
+        if (event.key === AUTO_COMPACT_KEY || event.key === null) {
+            useUIStore.setState({ autoCompact: compactThreshold(event.newValue) });
+        }
+    });
     const mediaQuery = window.matchMedia('(max-width: 1023px)');
     
     // Set initial value

@@ -25,20 +25,38 @@
 
     .description {
         display: flex;
-        gap: 8px;
+        align-items: flex-start;
+        gap: 2px 8px;
         min-width: 0;
         overflow: hidden;
+        text-align: left;
         > span { overflow: hidden; text-overflow: ellipsis; line-height: 1.45; }
+        @media (max-width: 540px) { flex-wrap: wrap; }
     }
     strong { color: var(--tool-accent); font-weight: 600; }
     &:hover, &:focus-visible { background: var(--item-hover-color); }
     > svg { flex-shrink: 0; opacity: .75; }
     @media (prefers-reduced-motion: no-preference) {
         > svg { transition: transform .16s ease; }
+        [data-incoming] .name { animation: revealName .12s ease-out; }
     }
     &[aria-expanded='true'] > svg { transform: rotate(180deg); }
     .name { flex-shrink: 0; max-width: 100%; }
-    .label { max-width: 48ch; color: var(--text-color); }
+    .label {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        min-width: 0;
+        color: var(--text-color);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        --step-lead: 65ms;
+    }
+}
+
+@keyframes revealName {
+    from { clip-path: inset(0 100% 0 0); }
+    to { clip-path: inset(0); }
 }
 
 .indicator {

@@ -17,6 +17,11 @@ export function percent(value: number) {
     return Math.max(0, Math.min(100, Math.round(value)));
 }
 
+// Exhaustion lights the whole indicator without changing the displayed balance.
+export function quotaFill(left: number) {
+    return left === 0 ? 100 : left;
+}
+
 export function usageColor(used: number | null) {
     if (used === null) return 'var(--text-color)';
     if (used >= 70) return 'var(--red-color)';

@@ -4,6 +4,7 @@ import { IconFolder } from '@/shared/icons/IconFolder';
 import { addModal, useModalStore } from '@/shared/store/modal.store';
 import { activeChatBusy, useUpdatesStore } from '@/shared/store/updates.store';
 import { useUIStore } from '@/shared/store/ui.store';
+import { thresholds } from '@/shared/store/autoCompact';
 import { useCompletionStore } from '@/shared/store/completion.store';
 import { useChatStore } from '@/shared/store/chat.store';
 import { errorText, managed, ompUrl, request, updates, version } from '@/shared/services/omp';
@@ -13,6 +14,7 @@ import styles from './ModalSettings.module.scss';
 const paths = {
     tools: 'M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Zm1 5 3 3-3 3m6 0h4',
     steps: 'M9 6h11M9 12h8M9 18h11M4 6h.25M4 12h.25M4 18h.25',
+    compact: 'M3 3l6 6m0-5v5H4m17 12-6-6m0 5v-5h5M3 21l6-6m0 5v-5H4M21 3l-6 6m0-5v5h5',
     resume: 'M3.5 10a8.6 8.6 0 1 1 1.7 7.6M3.5 5.5V10H8m4-2v4l3 2',
     sound: 'M11 4 6 8H3v8h3l5 4zm4 5a4.5 4.5 0 0 1 0 6m3-9a8.5 8.5 0 0 1 0 12',
     bell: 'M18 9a6 6 0 1 0-12 0c0 3.8-.9 5-2 6.6A1.5 1.5 0 0 0 5.2 18h13.6a1.5 1.5 0 0 0 1.2-2.4C18.9 14 18 12.8 18 9ZM10 21a3.7 3.7 0 0 0 4 0',
@@ -27,16 +29,17 @@ function Glyph({ icon }: { icon: keyof typeof paths }) {
         stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d={paths[icon]} /></svg>;
 }
 
-function Choice<T extends string>({ icon, label, options, value, onChange }: {
-    icon: 'tools' | 'steps'; label: string; options: readonly (readonly [T, string, string?])[];
+function Choice<T extends string | number>({ icon, label, help, options, value, onChange }: {
+    icon: 'tools' | 'steps' | 'compact'; label: string; help?: string; options: readonly (readonly [T, string, string?])[];
     value: T; onChange: (value: T) => void;
 }) {
     const id = useId();
     return (
-        <div className={`${styles.row} ${styles.choice}`} role="radiogroup" aria-labelledby={id}>
+        <div className={`${styles.row} ${styles.choice}`} role="radiogroup" aria-labelledby={id}
+            aria-describedby={help ? `${id}-help` : undefined}>
             <Glyph icon={icon} />
-            <span id={id}>{label}</span>
-            <div className={styles.segments}>
+            <span><span id={id}>{label}</span>{help && <small id={`${id}-help`}>{help}</small>}</span>
+            <div className={icon === 'compact' ? `${styles.segments} ${styles.thresholds}` : styles.segments}>
                 {options.map(([key, text, hint]) => (
                     <label key={key} title={hint}>
                         <input type="radio" name={id} value={key} checked={value === key} aria-description={hint}
@@ -80,6 +83,12 @@ function CompletionSettings() {
                     disabled={typeof AudioContext === 'undefined'} />
                 <Switch icon="bell" label="Уведомления браузера" help={help} checked={notifications && permission === 'granted'}
                     disabled={unavailable || requesting} onChange={setNotifications} />
+                <div className={styles.noticeHelp}>
+                    Уведомления OMP Web включаются отдельно. Чтобы не получать дубликаты,
+                    отключите <strong>Settings → Notifications → Enable notifications</strong> в{' '}
+                    <a href={ompUrl} target="_blank" rel="noopener noreferrer" className={styles.notes}
+                        title={ompUrl}>OMP Web <Glyph icon="external" /></a> в этом браузере.
+                </div>
             </div>
         </fieldset>
     );
@@ -211,11 +220,14 @@ const toolOptions = [
     ['none', 'Нет', 'Без инструментов'],
 ] as const;
 const displayOptions = [['compact', 'Кратко'], ['expanded', 'С деталями'], ['hidden', 'Скрыто']] as const;
+const compactOptions = thresholds.map(n => [n, `${n}%`, n === 80 ? 'По умолчанию' : undefined] as const);
 
 function ChatSettings() {
     const tools = useChatStore(s => s.tools);
     const toolDisplay = useUIStore(s => s.toolDisplay);
     const setToolDisplay = useUIStore(s => s.setToolDisplay);
+    const autoCompact = useUIStore(s => s.autoCompact);
+    const setAutoCompact = useUIStore(s => s.setAutoCompact);
     const [autoResume, setAutoResume] = useState<boolean | null>(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
@@ -248,6 +260,14 @@ function ChatSettings() {
                     options={toolOptions} onChange={tools => useChatStore.setState({ tools })} />
                 <Choice icon="steps" label="Ход работы инструментов" value={toolDisplay}
                     options={displayOptions} onChange={setToolDisplay} />
+                <Choice icon="compact" label="Автокомпакт" value={autoCompact} options={compactOptions}
+                    help={autoCompact === 100 ? 'OMP может сжать контекст раньше, чтобы не превысить лимит.'
+                        : 'Сжимать контекст после ответа, когда он заполнен на выбранный процент.'}
+                    onChange={threshold => {
+                        setAutoCompact(threshold);
+                        const { chatId, running, checkAutoCompact } = useChatStore.getState();
+                        if (chatId && !running && threshold < autoCompact) void checkAutoCompact(chatId);
+                    }} />
                 <Switch icon="resume" label="Возобновлять активные сессии"
                     help={saving ? 'Сохранение…' : 'После перезапуска OMP Web.'}
                     checked={!!autoResume} disabled={saving || autoResume === null} onChange={changeAutoResume} />

@@ -1,8 +1,13 @@
 import { create } from 'zustand';
-import { watchSession, type SessionStream, type Transcript } from '@/shared/hooks/useStreamReconnect';
-import { agent, errorText, request, workspace, type ImageBlock, type Model, type Models } from '@/shared/services/omp';
+import { watchSession, type QueueUpdate, type SessionStream, type Transcript } from '@/shared/hooks/useStreamReconnect';
+import { agent, errorText, request, workspace, type AgentState, type ImageBlock, type Model, type Models } from '@/shared/services/omp';
+import { useUIStore } from './ui.store';
+import { useAskStore } from './ask.store';
+import { shouldCompact } from './autoCompact';
+import { savedQueue, tryLockQueue } from './queueStorage';
 import { useChatsStore } from './chats.store';
 import { toChatMessage, type ChatMessage } from './streaming.store';
+import { selectNext, type PromptChoice } from './nextPrompt';
 
 export type Tools = 'full' | 'basic' | 'none';
 
@@ -13,9 +18,13 @@ type ChatState = Transcript & {
     pending: boolean;
     manualCompact: boolean;
     compact: () => Promise<void>;
+    checkAutoCompact: (id: string, signal?: AbortSignal) => Promise<void>;
     compactNotice: string | null;
-    steerQueued: (message: string) => Promise<void>;
-    removeQueued: (message: string) => Promise<void>;
+    steerQueued: (index: number) => Promise<boolean>;
+    removeQueued: (index: number) => Promise<boolean>;
+    retryQueue: () => Promise<boolean>;
+    editQueued: (index: number) => Promise<boolean>;
+    cancelEdit: () => Promise<boolean>;
     submitted: ChatMessage | null;
     shouldAnimateChat: boolean;
     tools: Tools;
@@ -30,8 +39,8 @@ type ChatState = Transcript & {
 };
 
 const empty: Transcript = {
-    messages: [], generation: null, partial: null, running: false, activeTools: [], taskPlan: null, model: null, contextUsage: null,
-    thinkingLevel: '', loading: false, error: null, connectionError: null, compacting: false, queue: [],
+    messages: [], generation: null, partial: null, running: false, activeTools: [], subagents: [], taskPlan: null, model: null, contextUsage: null,
+    thinkingLevel: '', loading: false, error: null, connectionError: null, compacting: false, queue: [], queueEdit: null, next: null,
 };
 
 export const useChatStore = create<ChatState>((set, get) => {
@@ -49,6 +58,22 @@ export const useChatStore = create<ChatState>((set, get) => {
         }
     }
 
+    async function editQueue(change: QueueUpdate) {
+        const { pending, loading, revision, connectionError, next } = get();
+        if (!stream || pending || loading || connectionError) return false;
+        const optimistic = 'choice' in change ? { ...change.choice, items: next?.items ?? [] } : next;
+        set({ pending: true, error: null, next: optimistic });
+        try {
+            await stream.editQueue(change);
+            return revision === get().revision;
+        } catch (error) {
+            if (revision === get().revision) set({ error: errorText(error), next: get().next === optimistic ? next : get().next });
+            return false;
+        } finally {
+            if (revision === get().revision) set({ pending: false });
+        }
+    }
+
     async function command(body: { type: string; [key: string]: unknown }, changes: Partial<Transcript> = {}) {
         const { chatId, revision, pending } = get();
         if (pending) return;
@@ -56,28 +81,74 @@ export const useChatStore = create<ChatState>((set, get) => {
             set(changes);
             return;
         }
-        const compacting = body.type === 'compact';
-        set({ pending: true, manualCompact: compacting, compactNotice: null, error: null });
+        set({ pending: true, compactNotice: null, error: null });
         try {
-            const { data } = await agent<{ removed?: boolean; promoted?: boolean } | undefined>(chatId, body);
-            if (revision !== get().revision) return;
-            if (body.type === 'promote_queued_message' && !data?.promoted) {
-                throw new Error('Это сообщение уже нельзя передать в текущую задачу.');
-            }
-            if (data?.removed === false) throw new Error('Сообщение уже вышло из очереди.');
-            if (compacting) set({ compactNotice: 'Контекст сжат. История чата сохранена.' });
-            else set(changes);
+            await agent(chatId, body);
+            if (revision === get().revision) set(changes);
         } catch (error) {
-            if (revision !== get().revision) return;
+            if (revision === get().revision) set({ error: errorText(error) });
+        } finally {
+            if (revision === get().revision) {
+                set({ pending: false });
+                stream?.refresh();
+            }
+        }
+    }
+
+    async function choose(pick: PromptChoice) {
+        const chat = get();
+        if (chat.loading || chat.pending || chat.connectionError) return;
+        if (chat.chatId && (chat.running || chat.compacting || chat.queue.length || chat.next)) {
+            await editQueue({ choice: selectNext(chat, pick) });
+        } else if (pick.model) {
+            await command({ type: 'set_model', ...pick.model }, { model: pick.model, thinkingLevel: '', contextUsage: null });
+        } else if (pick.thinkingLevel) {
+            await command({ type: 'set_thinking_level', level: pick.thinkingLevel }, { thinkingLevel: pick.thinkingLevel });
+        }
+    }
+
+    async function runCompact(id: string) {
+        const selected = id === get().chatId;
+        const revision = get().revision;
+        if (selected) set({ pending: true, manualCompact: true, compactNotice: null, error: null });
+        try {
+            await agent(id, { type: 'compact' });
+            if (id === get().chatId) set({ compactNotice: 'Контекст сжат. История чата сохранена.' });
+        } catch (error) {
             const message = errorText(error);
-            if (compacting && /nothing to compact|session too small/i.test(message)) {
+            if (id !== get().chatId) console.warn('OMP: не удалось сжать контекст фонового чата', message);
+            else if (/nothing to compact|session too small/i.test(message)) {
                 set({ compactNotice: 'Диалог пока слишком короткий для сжатия.' });
             } else set({ error: message });
         } finally {
-            if (revision === get().revision) {
-                set({ pending: false, manualCompact: false });
-                stream?.refresh();
-            }
+            if (selected && revision === get().revision) set({ pending: false, manualCompact: false });
+            if (id === get().chatId) stream?.refresh();
+        }
+    }
+
+    async function checkAutoCompact(id: string, signal?: AbortSignal) {
+        // A foreground compact interrupts live turns. Check OMP's current
+        // state, not the last rendered percentage or an old session on disk.
+        const blocked = () => {
+            const chat = get();
+            return signal?.aborted || useAskStore.getState().has(id) || (chat.chatId === id &&
+                (chat.pending || chat.loading || chat.connectionError || chat.compacting || chat.queueEdit ||
+                    chat.queue.length || chat.subagents.length || (!signal && chat.running)));
+        };
+        if (blocked()) return;
+        try {
+            await tryLockQueue(id, async () => {
+                const { state } = await request<{ state?: AgentState }>(
+                    `agent/${encodeURIComponent(id)}?systemPrompt=0`, 'GET', undefined, signal);
+                if (blocked() || !shouldCompact(state, useUIStore.getState().autoCompact)) return;
+                const saved = await savedQueue(id);
+                if (saved.edit || saved.next?.items.length) return;
+                const { data } = await agent<{ subagents: { id: string }[] }>(id, { type: 'get_subagents' }, signal);
+                if (data.subagents.length || blocked() || !shouldCompact(state, useUIStore.getState().autoCompact)) return;
+                await runCompact(id);
+            });
+        } catch (error) {
+            if (!signal?.aborted) console.warn('OMP: не удалось проверить автокомпакт', errorText(error));
         }
     }
 
@@ -125,14 +196,11 @@ export const useChatStore = create<ChatState>((set, get) => {
             stream = watchSession(chatId, publish, refresh);
         },
         async send(text, images) {
-            const { chatId, pending, loading, running, queue, connectionError, model, tools, thinkingLevel, revision } = get();
+            const { chatId, pending, loading, running, queue, queueEdit, connectionError, model, tools, thinkingLevel, revision } = get();
             if (pending || loading || connectionError || (!text && !images.length)) return false;
+            if (queueEdit) return editQueue({ token: queueEdit.token, replacement: { message: text, images } });
             set({ pending: true, compactNotice: null, error: null });
             try {
-                if (stream && (running || queue.length)) {
-                    await stream.enqueue(text, images);
-                    return true;
-                }
                 let id = chatId;
                 if (!id) {
                     const created = await request<{ sessionId: string }>('agent/new', 'POST', {
@@ -145,7 +213,9 @@ export const useChatStore = create<ChatState>((set, get) => {
                     if (!id) throw new Error('OMP не вернул идентификатор чата.');
                 }
                 const before = get().messages.length;
-                await agent(id, { type: 'prompt', message: text, images: images.length ? images : undefined });
+                if (stream) {
+                    if (!await stream.send(text, images, running || !!queue.length)) return true;
+                } else await agent(id, { type: 'prompt', message: text, images: images.length ? images : undefined });
                 if (revision !== get().revision) return true;
                 if (!chatId) history.pushState(null, '', `/c/${encodeURIComponent(id)}`);
                 const submitted = get().messages.length > before ? null : toChatMessage('submitted', {
@@ -166,15 +236,22 @@ export const useChatStore = create<ChatState>((set, get) => {
                 if (revision === get().revision) set({ pending: false });
             }
         },
+        checkAutoCompact,
         async compact() {
-            const { chatId, pending, loading, connectionError, running, messages, queue } = get();
-            if (!chatId || pending || loading || connectionError || running || !messages.length || queue.length) return;
-            await command({ type: 'compact' });
+            const { chatId, pending, loading, connectionError, running, messages, queue, queueEdit } = get();
+            if (!chatId || pending || loading || connectionError || running || !messages.length || queue.length || queueEdit) return;
+            await runCompact(chatId);
         },
-        steerQueued: message => command({ type: 'promote_queued_message', message }),
-        removeQueued: message => command({ type: 'remove_queued_message', queue: 'followUp', message }),
-        changeModel: model => command({ type: 'set_model', ...model }, { model, thinkingLevel: '', contextUsage: null }),
-        changeThinking: level => command({ type: 'set_thinking_level', level }, { thinkingLevel: level }),
+        editQueued: index => editQueue({ index, queue: get().queue }),
+        cancelEdit: async () => {
+            const edit = get().queueEdit;
+            return edit ? editQueue({ token: edit.token }) : false;
+        },
+        steerQueued: index => editQueue({ action: 'steer', index, queue: get().queue }),
+        removeQueued: index => editQueue({ action: 'remove', index, queue: get().queue }),
+        retryQueue: () => editQueue({ retry: true }),
+        changeModel: model => choose({ model }),
+        changeThinking: thinkingLevel => choose({ thinkingLevel }),
         stop: () => command({ type: 'abort' }, {}),
     };
 });

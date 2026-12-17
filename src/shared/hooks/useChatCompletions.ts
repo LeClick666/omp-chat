@@ -3,6 +3,7 @@ import { request, type AgentState, type OmpMessage, type Update } from '@/shared
 import { useChatStore } from '@/shared/store/chat.store';
 import { useChatsStore } from '@/shared/store/chats.store';
 import { bindCompletionSignals, reportCompletion } from '@/shared/store/completion.store';
+import { bindDeferredQueues } from '@/shared/store/deferredQueue';
 import { subscribeEvents } from './useAskSSE';
 
 type Reply = OmpMessage & { stopReason?: string; aborted?: boolean };
@@ -24,7 +25,7 @@ function isAnswer(message: Reply) {
     return !Array.isArray(message.content) || !message.content.some(block => block.type === 'toolCall');
 }
 
-function watchActivity(id: string, publish: (id: string, busy: boolean) => void) {
+function watchActivity(id: string, publish: (id: string, busy: boolean) => void, onIdle: (signal: AbortSignal) => void) {
     let prompt = false;
     let compacting = false;
     let bash = false;
@@ -70,11 +71,13 @@ function watchActivity(id: string, publish: (id: string, busy: boolean) => void)
             cursor = event.web;
         }
         const message = typeof event.message === 'object' ? event.message : undefined;
+        let checkCompact = false;
         switch (event.type) {
             case 'queue_update': {
                 const next = event.followUp?.length ?? 0;
                 followUp = queued > next;
                 queued = next;
+                if (next) metadata?.abort();
                 return;
             }
             case 'agent_start':
@@ -104,9 +107,11 @@ function watchActivity(id: string, publish: (id: string, busy: boolean) => void)
                     bash = false;
                 } else return;
                 break;
+            case 'manual_compaction_start':
             case 'auto_compaction_start':
                 compacting = true;
                 break;
+            case 'manual_compaction_end':
             case 'auto_compaction_end':
                 compacting = false;
                 break;
@@ -135,6 +140,7 @@ function watchActivity(id: string, publish: (id: string, busy: boolean) => void)
                 const success = last ? isAnswer(last) : answer ?? (prompt && !event.messages);
                 if (success && !error && !compacting && !event.error && !failed(event) && typeof event.message !== 'string') {
                     reportCompletion(id, event.web);
+                    checkCompact = !queued && !bash;
                 }
                 prompt = false;
                 answer = undefined;
@@ -148,6 +154,12 @@ function watchActivity(id: string, publish: (id: string, busy: boolean) => void)
         metadata?.abort();
         metadata = undefined;
         updateBusy();
+        if (checkCompact) {
+            // Cancel the eligibility check if a new turn starts. Once compact
+            // has been accepted, OMP owns it even if the selected chat changes.
+            metadata = new AbortController();
+            onIdle(metadata.signal);
+        }
     }
 
     const disconnect = subscribeEvents({ kind: 'session', sessionId: id }, receive, () => {
@@ -165,8 +177,10 @@ export function useChatCompletions() {
     const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set<string>());
     useEffect(() => {
         const unbind = bindCompletionSignals();
+        const unbindQueues = bindDeferredQueues();
         const watchers = new Map<string, () => void>();
         const running = new Set<string>();
+        const checks = new Map<string, AbortSignal>();
         function publish(id: string, value: boolean) {
             if (running.has(id) === value) return;
             if (value) running.add(id);
@@ -174,7 +188,17 @@ export function useChatCompletions() {
             setBusy(new Set(running));
         }
         function ensure(id: string) {
-            if (!watchers.has(id)) watchers.set(id, watchActivity(id, publish));
+            if (watchers.has(id)) return;
+            watchers.set(id, watchActivity(id, publish, async signal => {
+                // OMP drops the session from runningSessionIds at agent_end.
+                // Keep its subscription until the idle check finishes so a
+                // list refresh cannot abort it, but a new prompt still can.
+                checks.set(id, signal);
+                await useChatStore.getState().checkAutoCompact(id, signal);
+                if (checks.get(id) !== signal) return;
+                checks.delete(id);
+                if (watchers.has(id)) reconcile();
+            }));
         }
         function reconcile() {
             const { chatId, running, pending } = useChatStore.getState();
@@ -182,7 +206,7 @@ export function useChatCompletions() {
             for (const chat of useChatsStore.getState().chats) if (chat.loaded) loaded.add(chat.id);
             if (chatId && (running || pending)) loaded.add(chatId);
             for (const [id, stop] of watchers) {
-                if (loaded.has(id)) continue;
+                if (loaded.has(id) || checks.has(id)) continue;
                 stop();
                 watchers.delete(id);
                 publish(id, false);
@@ -204,6 +228,8 @@ export function useChatCompletions() {
             active();
             list();
             unbind();
+            unbindQueues();
+            checks.clear();
             for (const stop of watchers.values()) stop();
         };
     }, []);

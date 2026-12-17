@@ -58,7 +58,7 @@ function serveConfig({ middlewares }: { middlewares: Connect.Server }) {
 
 const routes: Record<string, RegExp> = {
   GET: /^\/api\/(?:models|web-settings|events|projects|provider-usage|agent\/[\w-]+|sessions(?:\/[\w-]+\/context)?)$/,
-  POST: /^\/api\/(?:events|agent\/[\w-]+)$/,
+  POST: /^\/api\/(?:events|agent\/[\w-]+|notifications\/presence)$/,
   PUT: /^\/api\/web-settings$/,
   PATCH: /^\/api\/sessions\/[\w-]+$/,
   DELETE: /^\/api\/sessions\/[\w-]+$/,

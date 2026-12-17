@@ -3,6 +3,7 @@ import { UsageRing } from '@/shared/components/UsageRing';
 import { useProviderUsage } from '@/shared/hooks/useProviderUsage';
 import type { UsageWindow } from '@/shared/services/omp';
 import { useChatStore } from '@/shared/store/chat.store';
+import { useUIStore } from '@/shared/store/ui.store';
 import { accountLabel, percent, resetAt, resetTime } from '@/shared/utils/usage';
 import { contextStats } from './context';
 import styles from './ContextButton.module.scss';
@@ -31,7 +32,7 @@ function Quota({ label, usage, generatedAt }: { label: string; usage: UsageWindo
             {reset !== null && <small>Сброс {resetTime.format(reset)}</small>}
             <b title="Использовано">{fill}%</b>
         </div>
-        <div className={styles.bar}><div style={{ width: `${fill}%` }} /></div>
+        <div className={styles.bar}><div style={{ width: `${fill}%`, backgroundColor: fill === 100 ? 'var(--red-color)' : undefined }} /></div>
     </div>;
 }
 
@@ -64,7 +65,7 @@ function CompactButton() {
     const compact = useChatStore(s => s.compact);
     const busy = useChatStore(s => s.manualCompact || s.compacting);
     const disabled = useChatStore(s => !s.chatId || !s.messages.length || s.running || s.pending ||
-        s.loading || !!s.connectionError || !!s.queue.length);
+        s.loading || !!s.connectionError || !!s.queue.length || !!s.queueEdit);
     const notice = useChatStore(s => s.compactNotice);
     const error = useChatStore(s => s.error);
     const [requested, setRequested] = useState(false);
@@ -88,6 +89,7 @@ function CompactButton() {
 function ContextDetails() {
     const { model, provider, used, free, capacity, maxOutput, estimated, fill } = useContextInfo();
     const loading = useChatStore(s => s.loading);
+    const autoCompact = useUIStore(s => s.autoCompact);
     return <div className={styles.panel} data-swipe-ignore="true">
         <section>
             <div className={styles.row}><h3>Контекст чата</h3><span>{model}</span></div>
@@ -102,6 +104,7 @@ function ContextDetails() {
             {maxOutput != null && <div className={styles.row}>
                 <span>Максимум на ответ</span><b>{tokens.format(maxOutput)}</b>
             </div>}
+            <div className={styles.row}><span>Автокомпакт</span><b>при {autoCompact}%</b></div>
             {estimated && <p>Оценка по последним сохранённым данным чата.</p>}
             {used == null && <p>{loading ? 'Загружаю контекст…' : 'Расход контекста пока неизвестен.'}</p>}
             <CompactButton />

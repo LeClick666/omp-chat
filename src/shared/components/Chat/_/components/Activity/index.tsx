@@ -25,18 +25,26 @@ export function replyActivity(tools: ToolStep[], partial: LiveReply | null): Kin
         }
     }
     if (!tool) return partial?.message ? 'answering' : 'thinking';
-    switch (tool.toolName.toLowerCase()) {
+    return toolKind(tool.toolName, tool.status === 'draft', tool.args?.op);
+}
+
+function toolKind(name: string, draft: boolean, op?: unknown): Kind {
+    switch (name.toLowerCase()) {
         case 'read': case 'read_file': return 'reading';
         case 'grep': case 'glob': case 'find': return 'searching';
         case 'web_search': return 'browsing';
         case 'edit': case 'write': case 'edit_file': case 'write_file': case 'apply_patch': return 'coding';
-        case 'eval': return tool.status === 'draft' ? 'coding' : 'executing';
+        case 'eval': return draft ? 'coding' : 'executing';
         case 'bash': case 'shell': case 'shell_command': case 'run_terminal_cmd':
-            return tool.status === 'draft' ? 'command' : 'terminal';
+            return draft ? 'command' : 'terminal';
         default:
-            if (todoTool.test(tool.toolName)) return tool.args?.op === 'view' ? 'reading' : 'planning';
+            if (todoTool.test(name)) return op === 'view' ? 'reading' : 'planning';
             return 'working';
     }
+}
+
+export function toolActivityLabel(name: string, draft: boolean) {
+    return labels[toolKind(name, draft)];
 }
 
 const rays = 'M12 2.5v5.8M12 21.5v-5.8M2.5 12h5.8M21.5 12h-5.8';

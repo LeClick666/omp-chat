@@ -4,6 +4,7 @@ import { IconChevronDown } from '@/shared/icons/IconChevronDown';
 import { IconSuccess } from '@/shared/icons/IconSuccess';
 import type { ToolStep } from '@/shared/store/streaming.store';
 import { CodeBlock } from '../Message/_/components/CodeBlock';
+import { StepText } from '../StepText';
 import { Unfold } from '../Unfold';
 import styles from './ToolActivity.module.scss';
 
@@ -17,6 +18,10 @@ const labelFields = [...fields, 'command'];
 const previewSize = 4000;
 
 function toolLabel(tool: ToolStep) {
+    if (tool.toolName === 'bash' && tool.status === 'draft') {
+        const command = draftCode(tool);
+        if (command) return command.split('\n', 1)[0];
+    }
     const args = tool.args;
     if (!args) return;
     if (tool.toolName === 'edit' && typeof args.input === 'string') {
@@ -101,7 +106,10 @@ function ToolDetails({ tool }: { tool: ToolStep }) {
     );
 }
 
-export const ToolActivity = memo(function ToolActivity({ tool, expanded }: { tool: ToolStep; expanded: boolean }) {
+export const ToolActivity = memo(function ToolActivity({ tool, expanded, enter }: {
+    tool: ToolStep; expanded: boolean; enter: boolean;
+}) {
+    const [incoming] = useState(enter);
     const [override, setOverride] = useState<boolean>();
     const { status, toolName } = tool;
     const label = toolLabel(tool);
@@ -111,9 +119,11 @@ export const ToolActivity = memo(function ToolActivity({ tool, expanded }: { too
         <div className={`${styles.tool} ${styles[status] ?? ''}`}>
             <button type="button" className={styles.summary} onClick={() => setOverride(!open)} aria-expanded={open}>
                 <span className={styles.indicator} aria-hidden="true">{status === 'complete' && <IconSuccess />}</span>
-                <span className={styles.description}>
+                <span className={styles.description} data-incoming={incoming || undefined}>
                     <span className={styles.name}>{writing ? 'Пишет код' : statusText[status]}: <strong>{toolName}</strong></span>
-                    {label && <span className={styles.label} title={label}>{label}</span>}
+                    {label && <span className={styles.label} title={label}>
+                        <StepText text={label} enter={incoming} />
+                    </span>}
                 </span>
                 <IconChevronDown />
             </button>

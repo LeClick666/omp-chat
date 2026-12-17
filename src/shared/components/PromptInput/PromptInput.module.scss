@@ -1,5 +1,13 @@
+.composer {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    max-height: max(130px, 100dvh - 130px);
+}
+
 .promptInput {
     width: 100%;
+    min-height: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -8,7 +16,6 @@
     padding: 16px;
     flex-direction: column;
     padding-top: 12px;
-    max-height: max(130px, 100dvh - 130px);
 
     // Gradient border implementation
     position: relative;
@@ -153,6 +160,33 @@
     }
 }
 
+.deferred {
+    flex: none;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.queueError {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--red-color);
+    overflow-wrap: anywhere;
+    button {
+        flex: none;
+        color: var(--text-color);
+        background: var(--item-hover-color);
+        padding: 6px 9px;
+        border-radius: 10px;
+    }
+}
+
 .generationSpeed {
     position: absolute;
     top: calc(100% + 10px);
@@ -217,12 +251,30 @@
     animation: var(--surface-open, none);
     header {
         display: flex;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
         gap: 6px;
         margin: 0 0 6px 2px;
         font-weight: 500;
-        span { font-size: 12px; color: var(--text-second-color); font-weight: 400; }
+        white-space: nowrap;
+        span {
+            min-width: 0;
+            white-space: normal;
+            text-align: right;
+            text-wrap: balance;
+            font-size: 12px;
+            color: var(--text-second-color);
+            font-weight: 400;
+            line-height: 1.3;
+        }
+        strong { display: flex; gap: 6px; align-items: center; font-weight: 550; }
+        button {
+            padding: 6px 9px;
+            border-radius: 10px;
+            color: var(--text-second-color);
+            font: inherit;
+            &:enabled:hover { background: var(--item-hover-color); color: var(--text-color); }
+        }
     }
     ol {
         max-height: min(160px, 18dvh);
@@ -236,7 +288,14 @@
         align-items: center;
         border-radius: 10px;
         padding-left: 3px;
+        min-height: 28px;
         &:hover { background: var(--item-active-color); }
+        &[aria-current] {
+            background: var(--subtle);
+            box-shadow: inset 0 0 0 1px var(--line);
+            animation: var(--surface-open, none);
+        }
+        small { margin-right: 9px; color: var(--text-second-color); font-size: 12px; }
         span { color: var(--text-second-color); font-variant-numeric: tabular-nums; }
         div {
             flex: 1;

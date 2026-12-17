@@ -14,23 +14,26 @@ import { IconSend } from '@/shared/icons/chat/IconSend';
 import { IconStop } from '@/shared/icons/IconStop';
 import { IconChevronDown } from '@/shared/icons/IconChevronDown';
 import { useChatStore } from '@/shared/store/chat.store';
+import { insertionIndex } from '@/shared/store/queueEdit';
 import { imageTypes, useAttachedFiles } from './_/hooks/useAttachedFiles';
 import { useMessageSubmit } from './_/hooks/useMessageSubmit';
 import { AttachedFiles } from './_/components/AttachedFiles';
 import { AskPanel } from './_/components/AskPanel';
 import { ContextButton } from './_/components/ContextButton';
+import { SubagentPanel } from './_/components/SubagentPanel';
 import styles from './PromptInput.module.scss';
 
 const levels: Record<string, string> = {
-    off: 'Без рассуждений', minimal: 'Минимум', low: 'Низкий', medium: 'Средний', high: 'Высокий',
+    off: 'Без рассуждений', auto: 'Авто', minimal: 'Минимум', low: 'Низкий', medium: 'Средний', high: 'Высокий',
     xhigh: 'Очень высокий', max: 'Максимум', persistent: 'Постоянный',
 };
 
 const ThinkingLevel = memo(function ThinkingLevel() {
     const models = useChatStore(s => s.models);
-    const model = useChatStore(s => s.model) ?? models?.defaultModel;
-    const level = useChatStore(s => s.thinkingLevel);
-    const disabled = useChatStore(s => s.pending || s.running || s.loading || !!s.connectionError);
+    const model = useChatStore(s => s.next?.model ?? s.model) ?? models?.defaultModel;
+    const level = useChatStore(s => s.next?.thinkingLevel ?? s.thinkingLevel);
+    const deferred = useChatStore(s => s.next?.thinkingLevel !== undefined && s.next.thinkingLevel !== s.thinkingLevel);
+    const disabled = useChatStore(s => s.pending || s.loading || !!s.connectionError);
     const change = useChatStore(s => s.changeThinking);
     const options = models?.modelList.find(m => m.id === model?.modelId && m.provider === model.provider)?.thinkingLevels;
     if (!options?.length) return null;
@@ -50,6 +53,7 @@ const ThinkingLevel = memo(function ThinkingLevel() {
     return <Dropdown items={items} selection={{ label, value: level }} placement="top-left"
         trigger={({ isOpen, toggle, ref }) => (
             <button type="button" ref={ref} className={styles.thinking} disabled={disabled}
+                title={deferred ? 'Со следующего запроса' : label} aria-description={deferred ? 'Со следующего запроса' : undefined}
                 aria-label={`${label}: ${current}`} aria-haspopup="listbox" aria-expanded={isOpen} onClick={toggle}
                 onKeyDown={event => {
                     if (!isOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
@@ -57,31 +61,59 @@ const ThinkingLevel = memo(function ThinkingLevel() {
                         toggle();
                     }
                 }}>
-                <span>{current}</span><IconChevronDown />
+                <span>{current}</span>{deferred && <i className={styles.deferred} aria-hidden="true" />}<IconChevronDown />
             </button>
         )} />;
 });
 
-const PromptQueue = memo(function PromptQueue() {
+function Pencil() {
+    return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m15.5 5.5 3 3m-15 12 4.7-1.2L20 7.5a2.48 2.48 0 0 0-3.5-3.5L4.7 15.8z" />
+    </svg>;
+}
+
+const PromptQueue = memo(function PromptQueue({ pending }: { pending: boolean }) {
     const queue = useChatStore(s => s.queue);
+    const edit = useChatStore(s => s.queueEdit);
+    const start = useChatStore(s => s.editQueued);
+    const cancel = useChatStore(s => s.cancelEdit);
     const steer = useChatStore(s => s.steerQueued);
     const remove = useChatStore(s => s.removeQueued);
-    const pending = useChatStore(s => s.pending);
-    if (!queue.length) return null;
+    const retry = useChatStore(s => s.retryQueue);
+    const error = useChatStore(s => s.next?.error);
+    const deferred = useChatStore(s => !!s.next?.model || !!s.next?.thinkingLevel);
+    const current = edit ? insertionIndex(edit.before, queue) : -1;
+    const rows = edit ? queue.toSpliced(current, 0, ...edit.items.map(item => item.message)) : queue;
+    if (!rows.length) return null;
     return <section className={styles.queue} aria-label="Очередь сообщений">
-        <header aria-live="polite">В очереди · {queue.length}<span>По одному, после ответа</span></header>
+        <header aria-live="polite">
+            {edit ? <>
+                <strong><Pencil />Редактирование · № {current + 1}</strong>
+                <button type="button" disabled={pending} onClick={cancel} title="Отменить редактирование (Esc)">Отмена</button>
+            </> : <>В очереди · {rows.length}<span>{deferred ? 'Новые настройки со следующего запроса' : 'По одному, после ответа'}</span></>}
+        </header>
         <ol>
-            {queue.map((message, index) => <li key={index}>
+            {rows.map((message, index) => <li key={index} aria-current={index === current || undefined}>
                 <span>{index + 1}</span>
                 <div title={message}>{message || 'Изображение'}</div>
-                <button type="button" className={styles.steer} disabled={pending} onClick={() => steer(message)}
-                    aria-label={`Отправить сейчас (steer): ${index + 1}`} title="Отправить сейчас как уточнение (steer)">
-                    <IconSend />
-                </button>
-                <button type="button" disabled={pending} onClick={() => remove(message)}
-                    aria-label={`Убрать из очереди: ${index + 1}`} title="Убрать из очереди"><IconClose size={16} /></button>
+                {edit ? index === current && <small>В редакторе</small> : <>
+                    <button type="button" className={styles.steer} disabled={pending} onClick={() => steer(index)}
+                        aria-label={`Отправить сейчас (steer): ${index + 1}`} title="Отправить сейчас как уточнение (steer)">
+                        <IconSend />
+                    </button>
+                    <button type="button" disabled={pending} onClick={() => start(index)}
+                        aria-label={`Редактировать в очереди: ${index + 1}`} title="Редактировать запрос"><Pencil /></button>
+                    <button type="button" disabled={pending} onClick={() => remove(index)}
+                        aria-label={`Убрать из очереди: ${index + 1}`} title="Убрать из очереди"><IconClose size={16} /></button>
+                </>}
             </li>)}
         </ol>
+        {edit?.items[0].imagesDropped && <p role="alert">OMP не вернул большое вложение. Прикрепите его заново.</p>}
+        {!edit && error && <p role="alert" className={styles.queueError}>
+            <span>Очередь приостановлена: {error}</span>
+            <button type="button" disabled={pending} onClick={retry}>Повторить</button>
+        </p>}
     </section>;
 });
 
@@ -138,16 +170,25 @@ function DraftLinks({ value }: { value: string }) {
 export function PromptInput({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) {
     const input = useRef<HTMLTextAreaElement>(null);
     const box = useRef<HTMLDivElement>(null);
-    const { value, update, sent } = usePromptDraft();
-    const { files, fileInput, setFiles, addFiles, dragging } = useAttachedFiles();
+    const edit = useChatStore(s => s.queueEdit);
+    const cancel = useChatStore(s => s.cancelEdit);
+    const { value, update, sent } = usePromptDraft(edit);
+    const { files, fileInput, setFiles, addFiles, dragging } = useAttachedFiles(edit);
     const { submit, pending } = useMessageSubmit();
     const running = useChatStore(s => s.running && !s.compacting);
     const queueing = useChatStore(s => s.running || !!s.queue.length);
     const notReady = useChatStore(s => s.loading || !!s.connectionError);
     const stop = useChatStore(s => s.stop);
     const filled = !!value.trim() || !!files.length;
-    const disabled = pending || notReady || !filled;
-    const sendLabel = queueing ? 'Добавить в очередь' : 'Отправить';
+    const disabled = pending || notReady || !filled || (!!edit?.items[0].imagesDropped && !files.length);
+    const sendLabel = edit ? 'Сохранить в очереди' : queueing ? 'Добавить в очередь' : 'Отправить';
+
+    useLayoutEffect(() => {
+        if (!edit) return;
+        const area = input.current!;
+        area.focus({ preventScroll: true });
+        area.setSelectionRange(area.value.length, area.value.length);
+    }, [edit?.token]);
 
     useLayoutEffect(() => {
         const observer = new ResizeObserver(() => {
@@ -167,32 +208,39 @@ export function PromptInput({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) 
 
     const send = async () => {
         if (disabled) return;
-        const origin = queueing || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        const origin = edit || queueing || window.matchMedia('(prefers-reduced-motion: reduce)').matches
             ? null : input.current!.getBoundingClientRect();
         sendOrigin.current = origin;
         if (await submit(value, files)) {
-            sent();
-            setFiles([]);
+            if (!edit) {
+                sent();
+                setFiles([]);
+            }
             input.current?.focus();
         } else if (sendOrigin.current === origin) {
             sendOrigin.current = null;
         }
     };
 
-    return (
-        <div className={styles.promptInput} ref={box} data-swipe-ignore="true">
+    return <div ref={box} className={styles.composer} data-swipe-ignore="true">
+        <SubagentPanel />
+        <div className={styles.promptInput}>
             {dragging && <div className={styles.dropOverlay}><div className={styles.dropOverlayInner}>
                 <IconImage color="currentColor" /> Отпустите, чтобы прикрепить изображение
             </div></div>}
             <AskPanel />
-            <PromptQueue />
+            <PromptQueue pending={pending || notReady} />
             <AttachedFiles files={files} disabled={pending} remove={index => setFiles(files.filter((_, i) => i !== index))} />
             <DraftLinks value={value} />
             <textarea id="prompt" ref={input} className={styles.textarea} rows={1} maxLength={140000}
-                placeholder={queueing ? 'Enter — добавить в очередь' : 'Спросите что-нибудь…'}
-                aria-label="Сообщение" value={value} readOnly={pending}
+                placeholder={edit ? 'Enter — сохранить в очереди' : queueing ? 'Enter — добавить в очередь' : 'Спросите что-нибудь…'}
+                aria-label={edit ? 'Редактирование запроса' : 'Сообщение'} value={value} readOnly={pending}
                 onInput={event => update(event.currentTarget.value)}
                 onKeyDown={event => {
+                    if (edit && event.key === 'Escape' && !event.isComposing && !pending) {
+                        event.preventDefault();
+                        void cancel();
+                    }
                     if (event.key === 'Enter' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && !event.isComposing) {
                         event.preventDefault();
                         void send();
@@ -222,5 +270,5 @@ export function PromptInput({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) 
             </div>
             <GenerationSpeed />
         </div>
-    );
+    </div>;
 }

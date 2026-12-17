@@ -1,9 +1,14 @@
 import {
-    agent, errorText, getContext, request, type AgentState, type ContextUsage, type Cursor,
-    type ImageBlock, type Model, type Update,
+    agent, errorText, getContext, type ContextUsage, type Cursor,
+    type ImageBlock, type Model, type SubagentPayload, type Update,
 } from '@/shared/services/omp';
 import { appendHistory, StreamingMessage, type Entry, type LiveReply, type ToolStep } from '@/shared/store/streaming.store';
 import { TaskPlans, type TaskPlan } from '@/shared/store/taskPlan';
+import { SubagentRoster, type LiveSubagent } from '@/shared/store/subagents';
+import { beginEdit, finishEdit, queueChanged, type QueueChange, type QueueEdit, type QueuedPrompt } from '@/shared/store/queueEdit';
+import { editDraftKey, lockQueue, savedQueue, saveQueue } from '@/shared/store/queueStorage';
+import { applyChoice, canStartPrompt, type NextPrompt, type PromptChoice } from '@/shared/store/nextPrompt';
+import { observeQueue, queueUpdated, readAgent } from '@/shared/store/deferredQueue';
 import { generationHistory, type Generation } from '@/shared/utils/tokenRate';
 import { subscribeEvents } from './useAskSSE';
 
@@ -14,7 +19,10 @@ export type Transcript = {
     running: boolean;
     compacting: boolean;
     queue: string[];
+    queueEdit: QueueEdit | null;
+    next: NextPrompt | null;
     activeTools: ToolStep[];
+    subagents: LiveSubagent[];
     taskPlan: TaskPlan | null;
     model: Model | null;
     contextUsage: ContextUsage | null;
@@ -24,11 +32,15 @@ export type Transcript = {
     connectionError: string | null;
 };
 
+export type QueueUpdate = QueueChange | { choice: PromptChoice } | { retry: true }
+    | { action: 'steer' | 'remove'; index: number; queue: string[] };
+
 export interface SessionStream {
     beginPrompt(): void;
     sync(): Promise<void>;
     refresh(): void;
-    enqueue(text: string, images: ImageBlock[]): Promise<void>;
+    send(message: string, images: ImageBlock[], followUp: boolean): Promise<boolean>;
+    editQueue(change: QueueUpdate): Promise<void>;
     close(): void;
 }
 
@@ -40,12 +52,19 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
     let messages: Entry[] = [];
     let generation: Generation | null = null;
     const plans = new TaskPlans();
+    const roster = new SubagentRoster();
+    let needRoster = true;
+    let rosterFrame = 0;
     let cursor: Cursor | undefined;
     let lastTokens: number | null = null;
     let usageCursor: Update['web'];
     let stateVersion = 0;
     let queueVersion = 0;
-    let hasQueue = false;
+    let queue: string[] = [];
+    let changingQueue = false;
+    let delivering = false;
+    let storageAvailable = true;
+    let next: NextPrompt | null = null;
     let followUpMode: string | undefined;
     let latest: Update['web'];
     let syncing = false;
@@ -54,6 +73,31 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
     let conflicts = 0;
     let frame = 0;
     let toolFrame = 0;
+
+    function publishRoster() {
+        if (rosterFrame) return;
+        rosterFrame = requestAnimationFrame(() => {
+            rosterFrame = 0;
+            publish({ subagents: roster.rows });
+        });
+    }
+
+    async function readRoster() {
+        try {
+            const updated = await roster.restore(async () => {
+                const { data } = await agent<{ subagents: SubagentPayload[] }>(id, { type: 'get_subagents' }, signal);
+                return data.subagents;
+            });
+            if (updated && !signal.aborted) publishRoster();
+        } catch (error) {
+            if (!signal.aborted) console.warn('OMP: список субагентов недоступен', errorText(error));
+        }
+    }
+
+    function clearRoster() {
+        if (roster.size) publishRoster();
+        roster.clear();
+    }
 
     function beginPrompt() {
         plans.beginPrompt();
@@ -76,11 +120,39 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
         });
     }
 
-    function publishQueue(queue?: string[]) {
-        if (!queue?.length && !hasQueue) return;
-        hasQueue = !!queue?.length;
-        publish({ queue: queue ?? [] });
+    function visibleQueue(native: string[], held = next) {
+        return held?.items.length ? native.concat(held.items.map(item => item.message)) : native;
     }
+
+    function publishQueue(items?: string[]) {
+        if (!items?.length && !queue.length) return;
+        queue = items ?? [];
+        if (!changingQueue && !delivering) publish({ queue: visibleQueue(queue) });
+    }
+
+    async function restoreQueue(refreshNative = false) {
+        try {
+            await lockQueue(id, async () => {
+                if (signal.aborted) return;
+                const saved = await savedQueue(id);
+                if (refreshNative) await readState(latest);
+                if (signal.aborted) return;
+                next = saved.next;
+                delivering = false;
+                publish({ queue: visibleQueue(queue), queueEdit: saved.edit, next });
+            });
+        } catch (error) {
+            storageAvailable = false;
+            console.warn('Не удалось открыть сохранённую очередь', errorText(error));
+        }
+    }
+
+    const unbindQueue = observeQueue(change => {
+        if (change.id !== id || changingQueue) return;
+        if (change.delivering) delivering = true;
+        else void restoreQueue(true);
+    });
+    const initialEdit = restoreQueue();
 
     // Stats and queued messages are not part of the transcript cursor.
     async function readState(position?: Update['web']) {
@@ -88,7 +160,7 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
         const beforeQueue = queueVersion;
         usageCursor = position;
         try {
-            const { state } = await request<{ state?: AgentState }>(`agent/${encodeURIComponent(id)}?systemPrompt=0`, 'GET', undefined, signal);
+            const state = await readAgent(id, signal);
             if (signal.aborted || version !== stateVersion) return;
             followUpMode = state?.followUpMode;
             if (queueVersion === beforeQueue) publishQueue(state?.queuedMessages?.followUp);
@@ -102,7 +174,7 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
         }
     }
 
-    async function enqueue(message: string, images: ImageBlock[]) {
+    async function enqueue(message: string, images?: ImageBlock[]) {
         // Native follow-ups wait for the full answer, including tools. If that
         // answer finishes in flight, OMP starts the follow-up itself.
         if (followUpMode !== 'one-at-a-time') {
@@ -110,8 +182,148 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
             followUpMode = 'one-at-a-time';
         }
         const beforeQueue = queueVersion;
-        await agent(id, { type: 'follow_up', message, images: images.length ? images : undefined });
-        if (!signal.aborted && queueVersion === beforeQueue) refresh();
+        await agent(id, { type: 'follow_up', message, images: images?.length ? images : undefined });
+        if (!changingQueue && !signal.aborted && queueVersion === beforeQueue) refresh();
+    }
+
+    async function send(message: string, images: ImageBlock[], followUp: boolean) {
+        return lockQueue(id, async () => {
+            const saved = storageAvailable || next ? await savedQueue(id) : null;
+            if (saved?.edit) throw new Error(queueChanged);
+            const staged = saved?.next;
+            const item = { message, images: images.length ? images : undefined };
+            if (staged) {
+                if (followUp || staged.items.length || !canStartPrompt(await readAgent(id))) {
+                    staged.items.push(item);
+                    await saveQueue(id, { next: staged });
+                    queueUpdated(id, staged);
+                    return false;
+                }
+                await applyChoice(staged, body => agent(id, body));
+            } else if (followUp || queue.length) {
+                await enqueue(message, images);
+                return false;
+            }
+            await agent(id, { type: 'prompt', ...item });
+            if (staged) {
+                await saveQueue(id, { next: null });
+                queueUpdated(id, null);
+            }
+            return true;
+        });
+    }
+
+    // A navigation inside the app is safe. Closing the document between native
+    // queue operations could interrupt a withdrawal before the next checkpoint.
+    function protectQueue(event: BeforeUnloadEvent) {
+        event.preventDefault();
+        event.returnValue = true;
+    }
+
+    function editQueue(change: QueueUpdate) {
+        return lockQueue(id, async () => {
+            const saved = await savedQueue(id);
+            const existing = saved.edit;
+            if (('index' in change || 'token' in change) && existing?.token !== ('token' in change ? change.token : undefined)) {
+                if (!signal.aborted) publish({ queueEdit: existing });
+                throw new Error(queueChanged);
+            }
+            const state = await readAgent(id, 'choice' in change ? undefined : signal);
+            const native = state?.queuedMessages?.followUp ?? [];
+            const current = visibleQueue(native, saved.next);
+            if ('index' in change && (current.length !== change.queue.length || current.some((item, i) => item !== change.queue[i]))) {
+                refresh();
+                throw new Error(queueChanged);
+            }
+
+            // Finish a withdrawal even when the user navigates to another chat.
+            window.addEventListener('beforeunload', protectQueue);
+            changingQueue = true;
+            async function takeNative(message: string) {
+                const { data } = await agent<{ removed: boolean; images?: ImageBlock[]; imagesDropped?: boolean }>(
+                    id, { type: 'remove_queued_message', queue: 'followUp', message });
+                return data;
+            }
+            const actions = {
+                async take(message: string) {
+                    if (native === current) return takeNative(message);
+                    const index = native.indexOf(message);
+                    if (index >= 0) {
+                        native.splice(index, 1);
+                        return takeNative(message);
+                    }
+                    const held = saved.next?.items;
+                    const slot = held?.findIndex(item => item.message === message) ?? -1;
+                    if (!held || slot < 0) return { removed: false };
+                    return { removed: true, ...held.splice(slot, 1)[0] };
+                },
+                async enqueue(message: string, images?: ImageBlock[]) {
+                    if (saved.next) saved.next.items.push({ message, images });
+                    else await enqueue(message, images);
+                },
+                async save(edit: QueueEdit | null) {
+                    await saveQueue(id, { edit, next: saved.next });
+                    saved.edit = edit;
+                },
+            };
+            try {
+                if ('choice' in change) {
+                    const store = async (items: QueuedPrompt[]) => {
+                        const { model, thinkingLevel } = change.choice;
+                        const updated = model || thinkingLevel || items.length
+                            ? { model, thinkingLevel, items, error: saved.next?.error } : null;
+                        await saveQueue(id, { next: updated });
+                        saved.next = updated;
+                    };
+                    const held = saved.next?.items ?? [];
+                    if (!native.length) await store(held);
+                    else await beginEdit(native, 0, {
+                        take: takeNative, enqueue,
+                        save: edit => store(edit ? edit.items.concat(held) : held),
+                    });
+                } else if ('retry' in change) {
+                    if (saved.next?.error) {
+                        delete saved.next.error;
+                        await saveQueue(id, { next: saved.next });
+                    }
+                } else if ('action' in change) {
+                    const { action, index } = change;
+                    if (index < native.length) {
+                        const message = native[index];
+                        if (action === 'remove') {
+                            if (!(await takeNative(message)).removed) throw new Error(queueChanged);
+                        } else {
+                            const { data } = await agent<{ promoted: boolean }>(id, { type: 'promote_queued_message', message });
+                            if (!data.promoted) throw new Error(queueChanged);
+                        }
+                    } else {
+                        const held = saved.next!.items;
+                        const slot = index - native.length;
+                        const item = held[slot];
+                        if (action === 'steer') {
+                            if (item.imagesDropped) throw new Error('Прикрепите изображение заново через редактор очереди.');
+                            await agent(id, { type: 'steer', message: item.message, images: item.images });
+                        }
+                        held.splice(slot, 1);
+                        if (!held.length) delete saved.next!.error;
+                        await saveQueue(id, { next: saved.next });
+                    }
+                } else if ('index' in change) await beginEdit(current, change.index, actions);
+                else await finishEdit(existing!, current, actions, change.replacement);
+            } finally {
+                window.removeEventListener('beforeunload', protectQueue);
+                if (saved.edit?.token !== existing?.token) {
+                    try { localStorage.removeItem(editDraftKey(id)); }
+                    catch (error) { console.warn('Не удалось очистить черновик очереди', error); }
+                }
+                // The response can arrive before the last queue_update on SSE.
+                if (!signal.aborted && (!('choice' in change) || native.length)) await readState(latest);
+                next = saved.next;
+                if (!signal.aborted) publish({ queue: visibleQueue(queue), queueEdit: saved.edit, next });
+                queueUpdated(id, next);
+                changingQueue = false;
+            }
+        });
     }
 
     function scheduleSync() {
@@ -130,6 +342,7 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
             while (requested && !signal.aborted) {
                 requested = false;
                 const snapshot = await getContext(id, cursor, signal);
+                if (!cursor) await initialEdit;
                 if (signal.aborted) return;
                 const { context, live } = snapshot;
                 messages = appendHistory(messages, snapshot);
@@ -152,12 +365,18 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
                     messages, generation, loading: false, connectionError: null, taskPlan: plans.current,
                 };
                 if (!live) {
+                    clearRoster();
+                    needRoster = true;
                     usageCursor = undefined;
                     stateVersion++;
                     publishQueue();
                     change.contextUsage = lastTokens === null ? null : { tokens: lastTokens };
                 } else if (usageCursor?.streamId !== live.cursor.streamId || usageCursor.sequence !== live.cursor.sequence) {
                     void readState(live.cursor);
+                }
+                if (live && needRoster) {
+                    needRoster = false;
+                    void readRoster();
                 }
                 if (context.model) change.model = context.model;
                 if (context.configuredThinkingLevel) change.thinkingLevel = context.configuredThinkingLevel;
@@ -180,8 +399,11 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
         } catch (error) {
             if (signal.aborted) return;
             const message = errorText(error);
-            // OMP rejects an index read if the desktop agent appended during it.
-            if (message.endsWith('Session changed while indexing history') && ++conflicts <= 2) scheduleSync();
+            // The first persisted message can land between OMP's empty index
+            // lookup and its file-exists check. Only a live, empty cursor can
+            // race that first write; a missing saved chat is a real error.
+            const firstWrite = !!latest && !cursor?.lastEntryId && message.endsWith('Session not found');
+            if ((firstWrite || message.endsWith('Session changed while indexing history')) && ++conflicts <= 2) scheduleSync();
             else publish({ connectionError: message, loading: false });
         } finally {
             syncing = false;
@@ -193,10 +415,25 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
         void sync();
     }
 
+    function reconnect() {
+        needRoster = true;
+        refresh();
+    }
+
     const disconnect = subscribeEvents({ kind: 'session', sessionId: id }, event => {
         if (signal.aborted) return;
         if (event.type === 'connected') {
-            refresh();
+            reconnect();
+            return;
+        }
+        // Child activity isn't in the parent's transcript cursor. A task tool
+        // can finish immediately yet leave multiple children working in parallel.
+        if (event.type === 'subagent_lifecycle' || event.type === 'subagent_progress' || event.type === 'subagent_event') {
+            if (event.payload) {
+                const updated = roster.update(event.payload);
+                if (updated === 'refresh') void readRoster();
+                else if (updated) publishRoster();
+            }
             return;
         }
         if (event.type === 'queue_update' && event.followUp) {
@@ -271,12 +508,17 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
             }
             case 'agent_end':
                 if (event.isTerminal === false) break;
+                // Detached children may still be running. Reconcile rather
+                // than hiding them when the parent finishes its own answer.
+                if (roster.size) needRoster = true;
                 refreshList();
                 void sync();
                 break;
+            case 'manual_compaction_start':
             case 'auto_compaction_start':
                 publish({ compacting: true, running: true });
                 break;
+            case 'manual_compaction_end':
             case 'auto_compaction_end':
             case 'config_update':
                 refresh();
@@ -294,22 +536,25 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
             case 'prompt_error':
             case 'agent_error':
             case 'error':
+                if (roster.size) needRoster = true;
                 publish({ error: event.error || (typeof event.message === 'string' ? event.message : 'Ошибка OMP') });
                 void sync();
                 break;
         }
     }, connectionError => publish({ connectionError }));
-    window.addEventListener('focus', refresh);
+    window.addEventListener('focus', reconnect);
     void sync();
     return {
-        beginPrompt, sync, refresh, enqueue,
+        beginPrompt, sync, refresh, send, editQueue,
         close() {
             controller.abort();
+            unbindQueue();
             disconnect();
             clearTimeout(timer);
             cancelAnimationFrame(frame);
             cancelAnimationFrame(toolFrame);
-            window.removeEventListener('focus', refresh);
+            cancelAnimationFrame(rosterFrame);
+            window.removeEventListener('focus', reconnect);
         },
     };
 }

@@ -114,12 +114,12 @@ export const Chats = () => {
                     <div key={chat.id} data-pinned={chat.pinOrder !== undefined || undefined}
                         className={`${styles.chat} ${active ? styles.active : ''} ${unread ? styles.unread : ''}`}>
                         <a href={`/c/${encodeURIComponent(chat.id)}`} aria-current={active ? 'page' : undefined}
+                            aria-description={unread ? 'Новый ответ' : undefined}
                             onClick={event => {
                                 if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
                                 event.preventDefault();
                                 navigateToChat(chat.id, chat.cwd);
                             }}>
-                            {unread && <span className={styles.dot} role="img" aria-label="Новый ответ" title="Новый ответ" />}
                             <ChatTitle title={chat.title} />
                             <ChatStatus chat={chat} running={working} />
                         </a>

@@ -4,7 +4,7 @@
     max-height: min(52dvh, 500px);
     display: flex;
     flex-direction: column;
-    background: linear-gradient(140deg, var(--item-active-color), transparent 70%), var(--modal-background-color);
+    background: color-mix(in srgb, var(--modal-background-color), var(--text-color) 4%);
     border: 1px solid var(--border-color);
     border-radius: 22px;
     font-size: 14px;

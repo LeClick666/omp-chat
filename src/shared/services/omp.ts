@@ -58,7 +58,8 @@ export type AgentState = {
     isBashRunning: boolean;
     todoPhases?: TodoPhase[];
     contextUsage?: ContextUsage;
-    queuedMessages?: { followUp: string[] };
+    queuedMessageCount?: number;
+    queuedMessages?: { followUp: string[]; steering?: string[] };
     followUpMode?: string;
 };
 // OMP serializes committed calls differently from the agent's live messages.
@@ -91,8 +92,35 @@ export type RunningTool = {
     args?: Record<string, unknown>;
     partialResult?: ToolOutput;
 };
+type SubagentStatus = 'pending' | 'running' | 'completed' | 'failed' | 'aborted';
+export type SubagentPayload = {
+    id?: string;
+    agent?: string;
+    status?: 'started' | SubagentStatus;
+    description?: string;
+    parentToolCallId?: string;
+    index?: number;
+    progress?: {
+        id?: string;
+        index?: number;
+        agent?: string;
+        description?: string;
+        status?: SubagentStatus;
+        currentTool?: string;
+        streaming?: { kind: 'thinking' | 'text' | 'call'; tool?: string };
+        lastIntent?: string;
+        stage?: string;
+        resolvedModelIdentity?: string;
+        resolvedModel?: string;
+        retryState?: { attempt: number };
+        durationMs?: number;
+        completionPercent?: number;
+    };
+    event?: { type: string; toolName?: string; intent?: string };
+};
 export type Update = Partial<RunningTool> & {
     type: string;
+    payload?: SubagentPayload;
     message?: OmpMessage | string;
     messageId?: string;
     followUp?: string[];
@@ -148,8 +176,8 @@ export async function request<T>(path: string, method = 'GET', body?: object, si
     return data;
 }
 
-export function agent<T = unknown>(id: string, command: object) {
-    return request<{ data: T }>(`agent/${encodeURIComponent(id)}`, 'POST', command);
+export function agent<T = unknown>(id: string, command: object, signal?: AbortSignal) {
+    return request<{ data: T }>(`agent/${encodeURIComponent(id)}`, 'POST', command, signal);
 }
 
 export function getContext(id: string, cursor: Cursor | undefined, signal: AbortSignal) {

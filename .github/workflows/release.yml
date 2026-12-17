@@ -76,7 +76,7 @@ jobs:
       - name: Check installed sources and update rules
         working-directory: omp-web
         run: |
-          bun test tests/updates.test.ts tests/taskPlan.test.ts
+          bun test tests/updates.test.ts tests/taskPlan.test.ts tests/queueEdit.test.ts tests/modelCatalog.test.ts tests/nextPrompt.test.ts tests/subagents.test.ts tests/autoCompact.test.ts
           bun install --frozen-lockfile --ignore-scripts
           bun run --bun typecheck
 

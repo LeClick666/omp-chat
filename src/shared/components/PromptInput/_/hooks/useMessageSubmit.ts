@@ -19,12 +19,13 @@ export function useMessageSubmit() {
     const pending = useChatStore(s => s.pending);
     const submit = async (value: string, files: File[]) => {
         if (reading || pending) return false;
-        const { send, revision } = useChatStore.getState();
+        const { send, revision, queueEdit } = useChatStore.getState();
         if (!files.length) return send(value.trim(), []);
         setReading(true);
         try {
             const images = await Promise.all(files.map(readImage));
-            if (useChatStore.getState().revision !== revision) return false;
+            const current = useChatStore.getState();
+            if (current.revision !== revision || current.queueEdit?.token !== queueEdit?.token) return false;
             return await send(value.trim(), images);
         } catch {
             if (useChatStore.getState().revision === revision) useChatStore.setState({ error: 'Не удалось прочитать изображение.' });

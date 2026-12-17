@@ -1,36 +1,44 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
 import { useChatStore } from '@/shared/store/chat.store';
+import type { QueueEdit } from '@/shared/store/queueEdit';
+import { editDraftKey } from '@/shared/store/queueStorage';
+import { discardQueue } from '@/shared/store/deferredQueue';
 
 const draftKey = (id: string | null) => `omp:draft:${id ?? 'new'}`;
 
-function readDraft(id: string | null) {
+function readDraft(key: string, initial = '') {
     try {
-        return localStorage.getItem(draftKey(id)) ?? '';
+        return localStorage.getItem(key) ?? initial;
     } catch {
-        return '';
+        return initial;
     }
 }
 
-function saveDraft(id: string | null, text: string) {
+function saveDraft(key: string, text: string | null) {
     try {
-        if (text) localStorage.setItem(draftKey(id), text);
-        else localStorage.removeItem(draftKey(id));
+        if (text !== null) localStorage.setItem(key, text);
+        else localStorage.removeItem(key);
     } catch (error) {
         console.warn('Не удалось сохранить черновик на этом устройстве', error);
     }
 }
 
 export function discardDraft(id: string) {
-    saveDraft(id, '');
+    saveDraft(draftKey(id), null);
+    saveDraft(editDraftKey(id), null);
+    void discardQueue(id).catch(error => console.warn('Не удалось очистить сохранённую очередь', error));
 }
 
-export function usePromptDraft() {
+export function usePromptDraft(edit: QueueEdit | null) {
     const id = useChatStore(s => s.chatId);
-    const [value, setValue] = useState(() => readDraft(id));
+    const key = edit && id ? editDraftKey(id) : draftKey(id);
+    const initial = edit?.items[0].message ?? '';
+    const [value, setValue] = useState(() => readDraft(key, initial));
     useLayoutEffect(() => {
-        const restore = () => setValue(readDraft(id));
+        const restore = () => setValue(readDraft(key, initial));
+        restore();
         const onStorage = (event: StorageEvent) => {
-            if (event.key === draftKey(id) || event.key === null) restore();
+            if (event.key === key || event.key === null) restore();
         };
         window.addEventListener('storage', onStorage);
         window.addEventListener('pageshow', restore);
@@ -38,18 +46,18 @@ export function usePromptDraft() {
             window.removeEventListener('storage', onStorage);
             window.removeEventListener('pageshow', restore);
         };
-    }, [id]);
+    }, [key, initial, edit?.token]);
 
     return {
         value,
         update(text: string) {
             setValue(text);
-            // No debounce: navigation or closing the tab can immediately follow input.
-            saveDraft(id, text);
+            // An empty edit must not bring the original prompt back on reload.
+            saveDraft(key, edit ? text : text || null);
         },
         sent() {
             // The request may finish after another tab has edited this draft.
-            if (readDraft(id) === value) saveDraft(id, '');
+            if (readDraft(key) === value) saveDraft(key, null);
             setValue(current => current === value ? '' : current);
         },
     };

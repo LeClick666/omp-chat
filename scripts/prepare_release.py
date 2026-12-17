@@ -18,6 +18,9 @@ MEDIA = {
     'assets/photo.webp': 'd7e67ed9ace9dff566434c03597bf235e70ba1fab42360d1d3360bb1f2c2a829',
     'assets/tasks.webp': '8b3093891a34d191c819c1a091180b7c4d414f6a3189adc1fd3e6169039be216',
     'assets/light.webp': 'fb84269b099a8624dff9b3907ee5b35f660776c32bb243813d3bfe785aabe76f',
+    'demo/dawn.webp': '464e38b1a277343f74213043ab432b12e19c3802c3afde942ee959f0dce0218f',
+    'demo/dusk.webp': '29497eed919555199945de9aed2f88011932ebde2cb5f31334c8fb03b81e68d7',
+    'demo/sunset.webp': '042a63b98f0143958c1ee9b4a4f65053593ed9911947616119a78340c32565ee',
 }
 
 # Report the file, never the matched credential or personal data.
@@ -35,7 +38,7 @@ CHECKS = {
 
 def checked_file(name: str) -> bytes:
     path = ROOT / name
-    allowed = name == '.github/workflows/release.yml' or re.fullmatch(r'(?:[\w-]+/)*[\w.-]+', name)
+    allowed = name in {'.github/workflows/release.yml', '.github/workflows/pages.yml'} or re.fullmatch(r'(?:[\w-]+/)*[\w.-]+', name)
     if not allowed or path.resolve() != path or not path.is_file():
         raise SystemExit(f'Invalid, missing or linked file: {name}')
     data = path.read_bytes()

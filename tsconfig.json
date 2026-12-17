@@ -16,5 +16,6 @@
       "react/jsx-runtime": ["./node_modules/preact/jsx-runtime"]
     }
   },
-  "files": ["src/index.tsx", "vite.config.ts"]
+  "files": ["src/index.tsx", "vite.config.ts"],
+  "include": ["demo"]
 }

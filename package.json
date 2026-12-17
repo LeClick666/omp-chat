@@ -1,6 +1,6 @@
 {
   "name": "omp-web",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Local desktop chat for OMP Web with live tasks, interactive questions and a prompt queue.",
   "license": "MIT",
   "repository": {
@@ -16,6 +16,7 @@
     "start": "vite build && vite preview --open",
     "dev": "vite",
     "build": "vite build",
+    "build:demo": "vite build demo",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview"
   },

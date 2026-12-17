@@ -43,8 +43,16 @@ function liveSteps(saved: WorkStep[] | undefined, draft: WorkStep[] | undefined,
             steps[i] = { ...step, args: step.args ?? previous.args };
         }
     }
+    // A previous call may still be waiting for its history entry. Place the
+    // draft after those calls, but before its own executions replace its args.
+    for (const tool of tools) {
+        if (draft?.some(step => step.kind === 'tool' && step.toolCallId === tool.toolCallId)) {
+            draft.forEach(merge);
+            draft = undefined;
+        }
+        merge(tool);
+    }
     draft?.forEach(merge);
-    tools.forEach(merge);
     return steps;
 }
 
@@ -108,7 +116,7 @@ export function Chat({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) {
                 <div ref={content} className={styles.content}>
                     <History messages={messages} count={messages.length - (tail ? 1 : 0)}
                         submitted={submitted} lastBubble={lastBubble} />
-                    {running && !!steps?.length && <ReasoningBlock key={tail?.id ?? 'live'} steps={steps} live />}
+                    {running && !!steps?.length && <ReasoningBlock key="live" steps={steps} liveFrom={tail?.steps.length ?? 0} />}
                     {partial?.message && <Message message={partial.message} streaming />}
                     {(loading || running || compacting) && <Activity kind={
                         loading ? 'loading' : waiting ? 'waiting' : compacting ? 'compacting' : replyActivity(activeTools, partial)

@@ -1,0 +1,12 @@
+@media (prefers-reduced-motion: no-preference) {
+    .letter {
+        // Move the ink, not the glyph boxes: wrapping and selection stay put.
+        animation: arrive .16s ease-out calc(var(--step-lead, 0ms) + var(--letter-delay)) backwards;
+        line-height: inherit;
+    }
+    @keyframes arrive {
+        from { color: transparent; text-shadow: -6px 1px 2px transparent; }
+        45% { color: transparent; text-shadow: -1px 0 0 var(--tool-accent, var(--text-color)); }
+        to { color: inherit; text-shadow: 0 0 0 transparent; }
+    }
+}

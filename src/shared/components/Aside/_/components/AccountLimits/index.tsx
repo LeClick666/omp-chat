@@ -4,7 +4,7 @@ import { useProviderUsage } from '@/shared/hooks/useProviderUsage';
 import { IconChevronDown } from '@/shared/icons/IconChevronDown';
 import { IconClose } from '@/shared/icons/IconClose';
 import type { ProviderUsage } from '@/shared/services/omp';
-import { usageColor } from '@/shared/utils/usage';
+import { quotaFill, usageColor } from '@/shared/utils/usage';
 import { averageLeft, countdown, sortedAccounts, type Quota } from './quotas';
 import styles from './AccountLimits.module.scss';
 
@@ -21,7 +21,7 @@ function Limit({ label, quota, now }: { label: string; quota: Quota; now: number
     return <div className={styles.limit}>
         <span>{label}</span>
         <span className={styles.track} aria-hidden="true">
-            {quota && <span style={{ width: `${quota.left}%`, background: usageColor(100 - quota.left) }} />}
+            {quota && <span style={{ width: `${quotaFill(quota.left)}%`, background: usageColor(100 - quota.left) }} />}
         </span>
         <b>{display(quota?.left ?? null)}</b>
         <span title={quota?.title}>{quota?.reset != null ? countdown(quota.reset, now) : '—'}</span>

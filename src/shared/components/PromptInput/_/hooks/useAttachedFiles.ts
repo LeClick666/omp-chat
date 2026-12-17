@@ -1,10 +1,25 @@
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { QueueEdit } from '@/shared/store/queueEdit';
 import { useChatStore } from '@/shared/store/chat.store';
 
 export const imageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
-export function useAttachedFiles() {
-    const [files, setFiles] = useState<File[]>([]);
+export function useAttachedFiles(edit: QueueEdit | null) {
+    const normal = useState<File[]>([]);
+    const editing = useState<File[]>([]);
+    const [files, setFiles] = edit ? editing : normal;
+    const setEditing = editing[1];
+    useLayoutEffect(() => {
+        if (!edit) return;
+        const images = edit.items[0].images;
+        setEditing(images?.map(({ data, mimeType }, index) => {
+            const binary = atob(data);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+            return new File([bytes], `Изображение ${index + 1}.${mimeType.split('/')[1]}`, { type: mimeType });
+        }) ?? []);
+        return () => setEditing([]);
+    }, [edit?.token]);
     const [dragging, setDragging] = useState(false);
     const fileInput = useRef<HTMLInputElement>(null);
 
@@ -15,7 +30,7 @@ export function useAttachedFiles() {
             useChatStore.setState({ error: 'Можно прикрепить изображения JPEG, PNG, GIF и WebP размером до 5 МБ каждое.' });
         }
         if (valid.length) setFiles(previous => previous.concat(valid));
-    }, []);
+    }, [setFiles]);
 
     useEffect(() => {
         const drag = (event: DragEvent) => {
