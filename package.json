@@ -1,6 +1,6 @@
 {
   "name": "omp-web",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Local desktop chat for OMP Web with live tasks, interactive questions and a prompt queue.",
   "license": "MIT",
   "repository": {

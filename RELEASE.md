@@ -6,7 +6,7 @@
 
 ## Установить
 
-Скачайте [**omp-web-source.zip**](https://github.com/LeClick666/omp-chat/releases/download/v0.1.0/omp-web-source.zip) и распакуйте папку `omp-web` целиком. Для всех систем используется один архив. [Инструкция и проверка SHA-256](https://github.com/LeClick666/omp-chat/blob/v0.1.0/README.md#установка).
+Скачайте [**omp-web-source.zip**](https://github.com/LeClick666/omp-chat/releases/download/v0.1.1/omp-web-source.zip) и распакуйте папку `omp-web` целиком. Для всех систем используется один архив. [Инструкция и проверка SHA-256](https://github.com/LeClick666/omp-chat/blob/v0.1.1/README.md#установка).
 
 | Windows x64 | macOS Intel / Apple Silicon | Linux x64 / arm64 с glibc |
 | --- | --- | --- |
@@ -38,4 +38,4 @@
 
 Приложение рассчитано на доверенный компьютер. Не открывайте порты в интернет и не передавайте ключи провайдеров в чат. Подробные инструкции, требования и решение проблем — в `README.md` внутри ZIP. Для проверки файла приложен `omp-web-source.zip.sha256`.
 
-[Код под MIT](https://github.com/LeClick666/omp-chat/blob/v0.1.0/LICENSE) · [Сторонние материалы](https://github.com/LeClick666/omp-chat/blob/v0.1.0/THIRD_PARTY_NOTICES.md) · [Обратная связь](https://github.com/LeClick666/omp-chat/issues)
+[Код под MIT](https://github.com/LeClick666/omp-chat/blob/v0.1.1/LICENSE) · [Сторонние материалы](https://github.com/LeClick666/omp-chat/blob/v0.1.1/THIRD_PARTY_NOTICES.md) · [Обратная связь](https://github.com/LeClick666/omp-chat/issues)
