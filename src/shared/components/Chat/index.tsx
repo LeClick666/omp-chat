@@ -4,6 +4,7 @@ import { memo } from 'preact/compat';
 import { useChatStore } from '@/shared/store/chat.store';
 import { useAskStore } from '@/shared/store/ask.store';
 import type { ChatMessage, Entry, ToolStep, WorkStep } from '@/shared/store/streaming.store';
+import { Activity, replyActivity } from './_/components/Activity';
 import { Message } from './_/components/Message';
 import { ReasoningBlock } from './_/components/Message/_/components/ReasoningBlock';
 import { ScrollDown } from './_/components/ScrollDown';
@@ -77,7 +78,6 @@ export function Chat({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) {
     const last = messages.at(-1);
     const tail = running && !submitted && last?.role === 'work' ? last : null;
     const steps = useMemo(() => liveSteps(tail?.steps, partial?.steps, activeTools), [tail, partial?.steps, activeTools]);
-    const invoking = activeTools.some(tool => tool.status === 'running');
 
     useLayoutEffect(() => {
         const el = container.current!;
@@ -110,9 +110,9 @@ export function Chat({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) {
                         submitted={submitted} lastBubble={lastBubble} />
                     {running && !!steps?.length && <ReasoningBlock key={tail?.id ?? 'live'} steps={steps} live />}
                     {partial?.message && <Message message={partial.message} streaming />}
-                    {(loading || running || compacting) && <div className={styles.activity} role="status">
-                        {loading ? 'Загрузка чата…' : waiting ? 'Ожидает вашего ответа…' : compacting ? 'Сжимаю контекст…' : invoking ? 'Выполняет действия…' : partial?.message ? 'Пишет…' : 'Думает…'}
-                    </div>}
+                    {(loading || running || compacting) && <Activity kind={
+                        loading ? 'loading' : waiting ? 'waiting' : compacting ? 'compacting' : replyActivity(activeTools, partial)
+                    } />}
                 </div>
             </div>
             {!!messages.length && <ScrollDown chatContainerRef={container} messages={messages} />}

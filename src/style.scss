@@ -16,6 +16,9 @@
 	--content-width: calc(100% - var(--sidebar-width));
 
 	--cubic-bezier: cubic-bezier(0.5, 0, 0, 1);
+	--subtle: color-mix(in srgb, var(--text-color) 4.5%, transparent);
+	--line: color-mix(in srgb, var(--text-color) 10%, transparent);
+	--panel-shadow: 0 12px 40px rgb(0 0 0 / 20%), 0 3px 8px rgb(0 0 0 / 8%);
 	--red-color: #ff5050;
 	--red-hover-color: #EB4040;
 	--red-active-color: #D73030;

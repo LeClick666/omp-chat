@@ -1,5 +1,4 @@
 .board {
-    --wash: linear-gradient(110deg, color-mix(in srgb, var(--text-color) 13%, transparent), var(--item-active-color));
     flex: none;
     font-size: 14px;
 }
@@ -10,12 +9,13 @@
     gap: 8px;
     padding: 8px 10px 8px 14px;
     border-radius: 20px;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--line);
+    background: var(--subtle);
     font: inherit;
 
-    &:hover { background: var(--item-hover-color); }
-    &[aria-expanded='true'] {
-        background: var(--wash);
+    &:hover, &[aria-expanded='true'] {
+        background: var(--item-hover-color);
+        border-color: var(--border-color);
     }
     .counter { color: var(--text-second-color); font-size: 13px; font-variant-numeric: tabular-nums; }
     svg { opacity: .8; }
@@ -37,13 +37,10 @@
     display: flex;
     flex-direction: column;
     padding: 18px 0 10px;
-    border: 1px solid transparent;
-    background:
-        radial-gradient(ellipse 110% 200px at 6% 0%, color-mix(in srgb, var(--text-color) 14%, transparent), transparent) padding-box,
-        linear-gradient(var(--dropdown-background-color), var(--dropdown-background-color)) padding-box,
-        linear-gradient(155deg, var(--border-color-2), var(--border-color) 55%) border-box;
+    border: 1px solid var(--border-color);
+    background: var(--modal-background-color);
     border-radius: 22px;
-    box-shadow: 0 10px 34px rgb(0 0 0 / 14%), 0 2px 6px rgb(0 0 0 / 6%);
+    box-shadow: var(--panel-shadow);
     transform-origin: top right;
     animation: var(--surface-open, none);
     header {
@@ -89,7 +86,7 @@
         line-height: 1.4;
         overflow-wrap: anywhere;
     }
-    > div + div { border-top: 1px solid var(--border-color-second); margin-top: 6px; }
+    > div + div { border-top: 1px solid var(--line); margin-top: 6px; }
     li {
         display: flex;
         align-items: flex-start;
@@ -117,7 +114,8 @@
     svg path { stroke: var(--dropdown-background-color); }
 }
 .in_progress {
-    background: var(--wash);
+    background: var(--subtle);
+    box-shadow: inset 0 0 0 1px var(--line);
     color: var(--text-color);
     .mark {
         border: 2px solid var(--border-color-2);

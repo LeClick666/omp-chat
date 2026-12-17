@@ -42,6 +42,8 @@ src/shared/components/Aside/index.tsx
 src/shared/components/BGEffect/BGEffect.module.scss
 src/shared/components/BGEffect/index.tsx
 src/shared/components/Chat/Chat.module.scss
+src/shared/components/Chat/_/components/Activity/Activity.module.scss
+src/shared/components/Chat/_/components/Activity/index.tsx
 src/shared/components/Chat/_/components/Message/Message.module.scss
 src/shared/components/Chat/_/components/Message/_/components/CodeBlock/CodeBlock.module.scss
 src/shared/components/Chat/_/components/Message/_/components/CodeBlock/index.tsx

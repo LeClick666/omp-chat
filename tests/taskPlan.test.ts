@@ -101,6 +101,114 @@ test('flat TodoWrite and update_plan are plans, never duplicate work rows', () =
     }
 });
 
+test('start or done can be the first call, including an early result and a reload without tool details', () => {
+    const phases: TodoPhase[] = [{ name: 'Проверка', tasks: [
+        { content: 'Сборка', status: 'completed' }, { content: 'Запуск', status: 'in_progress' },
+    ] }];
+    for (const [op, task] of [['start', 'Запуск'], ['done', 'Сборка']]) {
+        const board = new TaskPlans();
+        const args = { op, task };
+        board.complete({ ...live('first', phases), args, result: { details: { op, phases } } });
+        board.restore(history([user]), plan('Старое'));
+        expect(board.current?.phases).toEqual(phases);
+        const saved = history([user, call('first', args), result('first')]);
+        board.restore(saved);
+        expect(board.current?.phases).toEqual(phases);
+        const reopened = new TaskPlans();
+        reopened.restore(saved, [], phases);
+        expect(reopened.current?.phases).toEqual(phases);
+        expect(saved.flatMap(e => e.role === 'work' ? e.steps.filter(showWorkStep) : [])).toEqual([]);
+    }
+});
+
+test('confirmed progress with neither init nor a snapshot restores the named tasks, not failed attempts', () => {
+    const board = new TaskPlans();
+    board.restore(history([
+        user, call('a', { op: 'done', task: 'Сборка' }), result('a'),
+        call('b', { op: 'start', task: 'Запуск' }), result('b'),
+        call('c', { op: 'start', task: 'Отказ' }), { ...result('c'), isError: true },
+    ]));
+    expect(board.current?.phases[0].tasks).toEqual([
+        { content: 'Сборка', status: 'completed' }, { content: 'Запуск', status: 'in_progress' },
+    ]);
+});
+
+test('live, stored and agent phases can open the panel without any tool call, but do not leak to a follow-up', () => {
+    const first = history([user]);
+    const second = history([user], first);
+    const phases = plan('Проверка');
+    for (const source of ['live', 'stored', 'agent']) {
+        const board = new TaskPlans();
+        board.restore(first, source === 'live' ? phases : [], source === 'stored' ? phases : undefined);
+        if (source === 'agent') board.reconcile(phases);
+        expect(board.current?.phases).toEqual(phases);
+        board.beginPrompt();
+        board.reconcile(phases);
+        board.restore(second, phases, phases);
+        expect(board.current).toBeNull();
+        board.reconcile(plan('Новый запрос'));
+        expect(board.current?.phases).toEqual(plan('Новый запрос'));
+    }
+    const reopened = new TaskPlans();
+    reopened.restore(second, phases, phases);
+    expect(reopened.current).toBeNull();
+});
+
+test('on reconnect, a new snapshot without init supersedes the earlier prompt but an unchanged plan stays hidden', () => {
+    const first = history([user, call('1', { items: ['До'] }), result('1')]);
+    const board = new TaskPlans();
+    const followup = history([user], first);
+    board.restore(followup, plan('До'));
+    expect(board.current).toBeNull();
+    board.restore(followup, plan('После'), plan('До'));
+    expect(board.current?.phases).toEqual(plan('После'));
+    const reopened = new TaskPlans();
+    reopened.restore(followup, [], plan('После'));
+    expect(reopened.current?.phases).toEqual(plan('После'));
+    const old = new TaskPlans();
+    old.restore(history([user, call('2', { op: 'done', task: 'До' }), result('2')], first), plan('До'));
+    expect(old.current).toBeNull();
+});
+
+test('an opaque call can claim new phases from agent state but not a previous list', () => {
+    const first = history([user, call('a', { items: ['До'] }), result('a')]);
+    const board = new TaskPlans();
+    board.restore(history([user, call('b', {})], first), plan('До'));
+    expect(board.current).toBeNull();
+    board.reconcile(plan('После'));
+    expect(board.current?.phases).toEqual(plan('После'));
+});
+
+test('new live phases can precede the persisted prompt without opening its predecessor', () => {
+    const board = new TaskPlans();
+    const first = history([user]);
+    board.restore(first, plan('До'));
+    board.beginPrompt();
+    board.restore(first, plan('До'));
+    expect(board.current).toBeNull();
+    board.restore(first, plan('После'), plan('До'));
+    expect(board.current?.phases).toEqual(plan('После'));
+    board.restore(history([user], first), [], plan('После'));
+    expect(board.current?.phases).toEqual(plan('После'));
+});
+
+test('a lone start in the previous prompt does not let the full old snapshot reopen in the next one', () => {
+    const board = new TaskPlans();
+    const entries = history([user, call('step', { op: 'start', task: 'Б' }), result('step'), user]);
+    board.restore(entries, [], [...plan('А', 'completed'), ...plan('Б')]);
+    expect(board.current).toBeNull();
+});
+
+test('a previous plan assembled over several calls stays closed after reloading a plain follow-up', () => {
+    const board = new TaskPlans();
+    board.restore(history([
+        user, call('a', { items: ['А'] }), result('a'),
+        call('b', { op: 'append', items: ['Б'] }), result('b'),
+        user, { role: 'assistant', content: 'Ответ без задач' },
+    ]), [...plan('А'), ...plan('Б')]);
+    expect(board.current).toBeNull();
+});
+
 test('when a provider omits snapshots, append and progress keep earlier tasks and select the next one', () => {
     const board = new TaskPlans();
     board.restore(history([
