@@ -2,6 +2,7 @@ import type { ComponentChild, RefObject } from 'preact';
 import { lazy, memo, Suspense, useMemo } from 'preact/compat';
 import { useUIStore } from '@/shared/store/ui.store';
 import { LoadingImage, Skeleton } from '@/shared/components/Skeleton';
+import { IconClock } from '@/shared/icons/IconClock';
 import type { ChatMessage, MessageStats } from '@/shared/store/streaming.store';
 import { linksIn } from '@/shared/utils/links';
 import { CopyButton } from './_/components/CopyButton';
@@ -87,7 +88,7 @@ function MessageMeta({ stats }: { stats?: MessageStats }) {
     ].filter(Boolean).join('. ');
     return <small className={styles.messageMeta} aria-label={label}>
         {tokens && <span>{tokens}</span>}
-        {duration && <span><span className={styles.metaIcon} aria-hidden="true">◷</span>{duration}</span>}
+        {duration && <span><IconClock className={styles.metaClock} />{duration}</span>}
         {time && <time dateTime={new Date(stats.timestamp!).toISOString()} title="Московское время">{time}</time>}
     </small>;
 }

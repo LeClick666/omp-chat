@@ -24,13 +24,20 @@ test('effort and provider can be picked in either order; returning to the active
     expect(selectNext({ ...chat, next: staged }, { model: plain })).toEqual({ model: plain, thinkingLevel: '' });
 });
 
-test('an active queue edit blocks delivery of a stale first prompt', async () => {
+test('an active edit blocks a stale first prompt and the saved replacement becomes next', async () => {
     const commands: string[] = [];
-    const editing = { token: 'edit-1', before: [], items: [{ message: 'old first' }] };
-    const result = await deliverNext(staged, idle, async command => { commands.push(command.type); },
+    const queued = { ...staged, items: [...staged.items, { message: 'C' }] };
+    const editing = { token: 'edit-1', before: [], items: [{ message: 'old first' }, { message: 'B' }, { message: 'C' }] };
+    const result = await deliverNext(queued, idle, async command => { commands.push(command.type); },
         async () => { commands.push('checkpoint'); }, editing);
     expect(result).toBeUndefined();
     expect(commands).toEqual([]);
+
+    const sent: string[] = [];
+    const tail = await deliverNext({ ...queued, items: [{ message: 'new first' }, { message: 'B' }, { message: 'C' }] },
+        idle, async command => { if (command.type === 'prompt') sent.push(String(command.message)); }, async () => {});
+    expect(tail).toEqual({ items: [{ message: 'B' }, { message: 'C' }] });
+    expect(sent).toEqual(['new first']);
 });
 test('prepares context before sending the first queued prompt', async () => {
     const events: string[] = [];

@@ -74,6 +74,24 @@ export async function saveQueue(session: string, change: Partial<SavedQueue> & {
 
 const queueLock = (session: string) => `omp:queue:${session}`;
 const localLocks = new Map<string, Promise<void>>();
+const editReservations = new Set<string>();
+
+// Reserve the queue before waiting for the async edit transaction. The
+// deferred worker can then see the user's intent even if agent_end arrives
+// in the same event-loop turn.
+export function reserveQueueEdit(session: string) {
+    editReservations.add(session);
+    let released = false;
+    return () => {
+        if (released) return;
+        released = true;
+        editReservations.delete(session);
+    };
+}
+
+export function queueEditReserved(session: string) {
+    return editReservations.has(session);
+}
 
 export async function lockQueue<T>(session: string, work: () => Promise<T>): Promise<T> {
     if (navigator.locks) return await navigator.locks.request(queueLock(session), work);

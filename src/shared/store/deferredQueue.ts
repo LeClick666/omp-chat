@@ -3,7 +3,7 @@ import { agent, errorText, request, type AgentState } from '@/shared/services/om
 import { shouldCompact } from './autoCompact';
 import { useUIStore } from './ui.store';
 import { deliverNext, type NextPrompt } from './nextPrompt';
-import { deferredSessions, lockQueue, savedQueue, saveQueue } from './queueStorage';
+import { deferredSessions, lockQueue, queueEditReserved, savedQueue, saveQueue } from './queueStorage';
 
 // A server follow_up may start before agent_end reaches the browser. Only when
 // a user changes the next turn, keep that queue here until the agent is idle.
@@ -70,9 +70,9 @@ export function bindDeferredQueues() {
     }
     function check(id: string) {
         void lockQueue(id, async () => {
-            if (closed) return;
+            if (closed || queueEditReserved(id)) return;
             const saved = await savedQueue(id);
-            if (saved.edit) return;
+            if (queueEditReserved(id) || saved.edit) return;
             const { next } = saved;
             if (!next?.items.length || next.error) return stop(id);
             if (!watched.has(id)) {
@@ -86,12 +86,12 @@ export function bindDeferredQueues() {
                 }, warn));
             }
             const state = await readAgent(id);
-            if (closed) return;
+            if (closed || queueEditReserved(id)) return;
             const result = await deliverNext(next, state, command => agent(id, command), async sending => {
                 if (!sending) queueUpdated(id, next, true);
                 await saveQueue(id, { sending });
             }, saved.edit, async () => {
-                if (closed || compacting.has(id)) return false;
+                if (closed || queueEditReserved(id) || compacting.has(id)) return false;
                 const ready = await prepareNextPrompt(id, state, () => compacting.add(id));
                 if (ready) compacting.delete(id);
                 return ready;

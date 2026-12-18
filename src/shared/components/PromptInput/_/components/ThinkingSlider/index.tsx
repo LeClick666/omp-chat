@@ -36,6 +36,7 @@ function Effort({ options }: { options: string[] }) {
     const selected = sliderOptions.indexOf(level);
     const persistentSelected = level === persistentOption;
     const last = sliderOptions.length - 1;
+    const markerOptions = sliderOptions.slice(1, -1);
     // OMP doesn't report the default effort before the first prompt. Keep the handle neutral until chosen.
     const rest = selected < 0 ? (persistentSelected ? last : Math.floor(last / 2)) : selected;
     const index = preview ?? rest;
@@ -99,7 +100,6 @@ function Effort({ options }: { options: string[] }) {
     const caption = <span className={styles.caption} title={title} aria-hidden="true">
         <EffortIcon />
         <span key={value}>{current}</span>
-        {deferred && <i />}
     </span>;
 
     if (!last && !persistentOption) return <button type="button" title={title} aria-label={title} className={styles.single}
@@ -117,14 +117,17 @@ function Effort({ options }: { options: string[] }) {
                     <strong>{label}</strong>
                     <span>{current}</span>
                 </div>
-                {last > 0 && <div className={styles.slider} data-peak={peak} data-neutral={neutral}>
+                {last > 0 && <div className={styles.slider} data-peak={peak} data-max={value === 'max' ? 'true' : undefined}
+                    data-neutral={neutral}>
                     {caption}
                     <div className={styles.control} style={{ '--position': `${100 * index / last}%` }}>
                         <div className={styles.track} aria-hidden="true">
                             <div className={styles.fill} />
-                            {sliderOptions.map((option, i) => <i key={option}
-                                data-endpoint={i === 0 || i === last ? 'true' : undefined}
-                                data-filled={!neutral && i <= index} />)}
+                            {markerOptions.map((option, i) => {
+                                const step = i + 1;
+                                return <i key={option} style={{ '--position': `${100 * step / last}%` }}
+                                    data-filled={!neutral && step <= index} />;
+                            })}
                             <span className={styles.thumb} />
                         </div>
                         {/* Preact compat maps onChange to input. Capture the native change on release, not every notch. */}

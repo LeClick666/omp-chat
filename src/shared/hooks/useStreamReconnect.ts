@@ -6,7 +6,7 @@ import { appendHistory, StreamingMessage, type Entry, type LiveReply, type ToolS
 import { TaskPlans, type TaskPlan } from '@/shared/store/taskPlan';
 import { SubagentRoster, type LiveSubagent } from '@/shared/store/subagents';
 import { beginEdit, finishEdit, queueChanged, type QueueChange, type QueueEdit, type QueuedPrompt } from '@/shared/store/queueEdit';
-import { editDraftKey, lockQueue, savedQueue, saveQueue } from '@/shared/store/queueStorage';
+import { editDraftKey, lockQueue, reserveQueueEdit, savedQueue, saveQueue } from '@/shared/store/queueStorage';
 import { applyChoice, canStartPrompt, type NextPrompt, type PromptChoice } from '@/shared/store/nextPrompt';
 import { observeQueue, queueUpdated, readAgent } from '@/shared/store/deferredQueue';
 import { generationHistory, type Generation } from '@/shared/utils/tokenRate';
@@ -223,6 +223,7 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
     }
 
     function editQueue(change: QueueUpdate) {
+        const reservation = 'index' in change || 'token' in change ? reserveQueueEdit(id) : null;
         return lockQueue(id, async () => {
             const saved = await savedQueue(id);
             const existing = saved.edit;
@@ -324,6 +325,15 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
                 if (!signal.aborted) publish({ queue: visibleQueue(queue), queueEdit: saved.edit, next });
                 queueUpdated(id, next);
                 changingQueue = false;
+            }
+        }).finally(async () => {
+            if (!reservation) return;
+            reservation();
+            try {
+                const saved = await savedQueue(id);
+                queueUpdated(id, saved.next);
+            } catch (error) {
+                if (!signal.aborted) console.warn('Не удалось возобновить очередь после редактирования', errorText(error));
             }
         });
     }

@@ -143,8 +143,7 @@ export function Chat({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) {
                     </>}
                 </div>
             </div>
-            {!loading && <MessageRail container={container} messages={messages} submitted={submitted}
-                livePreview={partial?.message?.message.slice(0, 120)} onJump={onJump} />}
+            {!loading && <MessageRail container={container} messages={messages} submitted={submitted} onJump={onJump} />}
             {!!messages.length && <ScrollDown chatContainerRef={container} messages={messages} />}
         </>
     );
