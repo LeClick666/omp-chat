@@ -208,6 +208,7 @@ src/shared/config/api.ts
 src/shared/icons/IconBrand.tsx
 src/shared/icons/IconCircleAI.tsx
 src/shared/icons/IconCircleUser.tsx
+src/shared/icons/IconClock.tsx
 src/shared/icons/IconClockOff.tsx
 src/shared/icons/IconFlash.tsx
 src/shared/icons/IconLoader.tsx
