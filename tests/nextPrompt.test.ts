@@ -88,5 +88,5 @@ test('an unavailable selection never sends a prompt under old settings; a failed
         delivered.push(command.type);
     }, mark);
     expect(failed).toEqual({ ...staged, error: 'offline' });
-    expect(delivered).toEqual(['set_model', 'submit:0', 'set_model', 'submit:0']);
+    expect(delivered).toEqual(['set_model', 'set_thinking_level', 'submit:0']);
 });
