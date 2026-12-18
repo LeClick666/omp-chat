@@ -1,0 +1,159 @@
+.rail {
+    --rail-visible-count: 13;
+    --rail-mark-height: 16px;
+    --rail-gap: 2px;
+    position: absolute;
+    z-index: 1;
+    top: var(--chat-top-padding);
+    bottom: var(--chat-bottom-padding);
+    right: var(--rail-right);
+    width: 42px;
+    height: fit-content;
+    max-height: max(0px, min(calc(var(--rail-visible-count) * var(--rail-mark-height) + 24px), 100% - var(--chat-top-padding) - var(--chat-bottom-padding)));
+    margin-block: auto;
+    padding-block: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--rail-gap);
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+    pointer-events: none;
+    animation: var(--content-reveal, none);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+
+    &::-webkit-scrollbar {
+        display: none;
+        width: 0;
+        height: 0;
+    }
+
+    @media (pointer: coarse) {
+        --rail-mark-height: 22px;
+        width: 38px;
+        padding-block: 10px;
+    }
+
+    @container (width < 640px) {
+        right: 2px;
+    }
+}
+
+.mark {
+    --mark-length: 16px;
+    --mark-hover-length: 19px;
+    --mark-current-length: 20px;
+    --mark-opacity: .08;
+    position: relative;
+    display: flex;
+    flex: 0 0 var(--rail-mark-height);
+    justify-content: center;
+    align-items: center;
+    width: 36px;
+    height: var(--rail-mark-height);
+    padding: 0;
+    border-radius: 6px;
+    pointer-events: auto;
+    color: var(--text-color);
+    opacity: var(--mark-opacity);
+    outline-offset: -2px;
+    -webkit-tap-highlight-color: transparent;
+
+    &::after {
+        content: '';
+        width: var(--mark-length);
+        height: 3px;
+        border-radius: 999px;
+        background: currentColor;
+    }
+    &[data-role='user'] {
+        --mark-length: 20px;
+        --mark-hover-length: 23px;
+    }
+    &[data-distance='0'] {
+        --mark-opacity: 1;
+        --mark-length: 20px;
+        --mark-hover-length: 22px;
+    }
+    &[data-distance='1'] { --mark-opacity: .96; --mark-length: 20px; }
+    &[data-distance='2'] { --mark-opacity: .9; --mark-length: 18px; }
+    &[data-distance='3'] { --mark-opacity: .78; --mark-length: 16px; }
+    &[data-distance='4'] { --mark-opacity: .62; --mark-length: 14px; }
+    &[data-distance='5'] { --mark-opacity: .48; --mark-length: 12px; }
+    &[data-distance='6'] { --mark-opacity: .12; --mark-length: 5px; }
+    &[aria-current] {
+        color: var(--text-color);
+        opacity: 1;
+        &::after { width: var(--mark-current-length); }
+    }
+    @media (pointer: coarse) {
+        &::after { height: 4px; }
+    }
+    @container (width < 640px) {
+        width: 32px;
+    }
+}
+
+.preview {
+    position: fixed;
+    z-index: 20;
+    width: min(260px, calc(100vw - 24px));
+    max-height: min(36px, 10dvh);
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid var(--border-color-2);
+    border-radius: 20px 20px 8px 20px;
+    background: var(--modal-background-color);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, .24);
+    color: var(--text-color);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.25;
+    text-align: left;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    pointer-events: none;
+    animation: previewIn .16s ease-out both;
+
+    &[data-role='user'] {
+        background: var(--modal-background-color);
+        border-bottom-right-radius: 8px;
+    }
+    &[data-role='assistant'] {
+        border-bottom-left-radius: 8px;
+    }
+
+    @container (width < 640px) {
+        width: min(220px, calc(100vw - 24px));
+        max-height: min(34px, 10dvh);
+        padding: 7px 9px;
+        font-size: 11px;
+        -webkit-line-clamp: 1;
+    }
+}
+
+@mixin highlight {
+    &::after { width: var(--mark-hover-length); opacity: 1; }
+}
+.mark:focus-visible, .mark:active { @include highlight; }
+@media (hover: none) { .mark:focus { @include highlight; } }
+@media (hover: hover) {
+    .mark:hover { @include highlight; }
+}
+
+@keyframes previewIn {
+    from { opacity: 0; transform: translateY(8px) scale(.97); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .preview { animation: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .mark::after { transition: width .2s var(--cubic-bezier), opacity .2s ease; }
+}

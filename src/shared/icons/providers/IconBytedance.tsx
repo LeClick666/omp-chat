@@ -1,0 +1,3 @@
+export const IconBytedance = ({ size = 14 }: { size?: number }) => {
+	return <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox={"0 0 14 14"} fill="none"><path fill="#2F57C2" d="M2.333 12.69 0 13.417V.583l2.333.728V12.69Z"/><path fill="#78DED4" d="m14 13.29-2.334.71V0l2.333.71v12.58Z"/><path fill="#3A8DDE" d="m6.417 12.743-2.333.673v-7l2.333.674v5.653Z"/><path fill="#1ECAD3" d="m7.584 5.338 2.333-.671v7l-2.333-.672V5.338Z"/></svg>;
+}

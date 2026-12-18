@@ -4,7 +4,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // This small supervisor lives outside versions/ so updating the UI neither
 // changes the desktop shortcut nor stops an OMP Web process it doesn't own.
-const base = fileURLToPath(new URL('.', import.meta.url));
+const devRoot = process.argv[2] === '--dev' ? fileURLToPath(new URL('../', import.meta.url)) : null;
+const base = devRoot ? process.env.OMP_UI_HOME : fileURLToPath(new URL('.', import.meta.url));
 const active = join(base, 'active.json');
 const port = Number(process.env.OMP_UI_PORT ?? 30178);
 const backendPort = Number(process.env.OMP_WEB_PORT ?? 30177);
@@ -42,9 +43,22 @@ async function openBrowser() {
 }
 
 async function start() {
-    if (await existing()) return openBrowser();
-    if (!process.env.OMP_UI_WORKSPACE) await mkdir(workspace, { recursive: true });
-    const initial = directory((await readActive()).current);
+    const running = await existing();
+    if (running) {
+        if (devRoot && (!running.development || running.ompUrl !== `http://127.0.0.1:${backendPort}`)) {
+            throw new Error(`Порт ${port} занят другой версией OMP Chat. Закройте её или задайте другой OMP_UI_PORT.`);
+        }
+        return openBrowser();
+    }
+    if (devRoot) {
+        const install = Bun.spawnSync([process.execPath, 'install', '--frozen-lockfile', '--ignore-scripts'], {
+            cwd: devRoot, stdio: ['inherit', 'inherit', 'inherit'],
+        });
+        if (!install.success) throw new Error('Не удалось установить зависимости для разработки.');
+    } else if (!process.env.OMP_UI_WORKSPACE) {
+        await mkdir(workspace, { recursive: true });
+    }
+    const initial = devRoot ?? directory((await readActive()).current);
     const { ensureBackend } = await import(pathToFileURL(join(initial, 'scripts/backend.mjs')).href);
     const owned = await ensureBackend(base, backendPort);
     let ui;
@@ -59,17 +73,17 @@ async function start() {
     let open = true;
     try {
         while (!stopping) {
-            const { current, previous } = await readActive();
-            ui = Bun.spawn([process.execPath, 'node_modules/vite/bin/vite.js', 'preview'], {
-                cwd: directory(current), stdin: 'inherit', stdout: 'inherit', stderr: 'inherit',
-                env: { ...process.env, OMP_UI_WORKSPACE: workspace, OMP_UI_INSTALL_DIR: base },
+            const { current, previous } = devRoot ? {} : await readActive();
+            ui = Bun.spawn([process.execPath, 'node_modules/vite/bin/vite.js', devRoot ? 'dev' : 'preview'], {
+                cwd: devRoot ?? directory(current), stdin: 'inherit', stdout: 'inherit', stderr: 'inherit',
+                env: devRoot ? process.env : { ...process.env, OMP_UI_WORKSPACE: workspace, OMP_UI_INSTALL_DIR: base },
             });
             const deadline = Date.now() + 20000;
             let ready = false;
             while (ui.exitCode === null && !stopping && Date.now() < deadline) {
                 const config = await existing();
                 if (config) {
-                    ready = config.version === current.split('-')[0] && config.managed;
+                    ready = devRoot ? config.development : config.version === current.split('-')[0] && config.managed;
                     break;
                 }
                 await Bun.sleep(150);
@@ -78,6 +92,7 @@ async function start() {
             if (!ready) {
                 ui.kill();
                 await ui.exited;
+                if (devRoot) throw new Error(`Не удалось запустить Vite. Проверьте порт ${port} и сообщения выше.`);
                 if (!previous) throw new Error('Не удалось запустить интерфейс. Проверьте порт и переустановите приложение.');
                 directory(previous);
                 console.warn('Возвращаю предыдущую рабочую версию.');

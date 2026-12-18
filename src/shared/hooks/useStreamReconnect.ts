@@ -2,7 +2,7 @@ import {
     agent, errorText, getContext, type ContextUsage, type Cursor,
     type ImageBlock, type Model, type SubagentPayload, type Update,
 } from '@/shared/services/omp';
-import { appendHistory, StreamingMessage, type Entry, type LiveReply, type ToolStep } from '@/shared/store/streaming.store';
+import { appendHistory, StreamingMessage, type Entry, type LiveReply, type ToolStep, type TurnStats } from '@/shared/store/streaming.store';
 import { TaskPlans, type TaskPlan } from '@/shared/store/taskPlan';
 import { SubagentRoster, type LiveSubagent } from '@/shared/store/subagents';
 import { beginEdit, finishEdit, queueChanged, type QueueChange, type QueueEdit, type QueuedPrompt } from '@/shared/store/queueEdit';
@@ -50,6 +50,7 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
     const partial = new StreamingMessage();
     const tools = new Map<string, ToolStep>();
     let messages: Entry[] = [];
+    let turnStats: TurnStats = { tokens: 0 };
     let generation: Generation | null = null;
     const plans = new TaskPlans();
     const roster = new SubagentRoster();
@@ -345,7 +346,7 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
                 if (!cursor) await initialEdit;
                 if (signal.aborted) return;
                 const { context, live } = snapshot;
-                messages = appendHistory(messages, snapshot);
+                messages = appendHistory(messages, snapshot, turnStats);
                 generation = generationHistory(generation, snapshot);
                 // Each assistant request already counts its input and cache. Summing
                 // turns would count the preceding conversation many times.

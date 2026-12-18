@@ -14,6 +14,7 @@ import { ModalDeleteChat } from '@/shared/components/Modals/_/components/ModalDe
 import { Skeleton } from '@/shared/components/Skeleton';
 import { IconPin } from '@/shared/icons/IconPin';
 import { IconTrash } from '@/shared/icons/IconTrash';
+import { isChatWorking } from '@/shared/utils/chatActivity';
 import { activityLabel } from './activity';
 import { ArchiveButton, type ArchiveView } from './Archive';
 import styles from './Chats.module.scss';
@@ -125,7 +126,7 @@ export const Chats = ({ archive }: { archive: ArchiveView<ChatListItem> }) => {
             {!loading && error && <button className={styles.note} onClick={fetchChats}>{error} · Повторить</button>}
             {visible.map(chat => {
                 const active = chat.id === activeId;
-                const working = busy.has(chat.id) || (active && running);
+                const working = isChatWorking(chat.id, chat.loaded, busy, activeId, running);
                 const unread = receipts.get(chat.id)?.unread;
                 return (
                     <div key={chat.id} data-pinned={chat.pinOrder !== undefined || undefined}

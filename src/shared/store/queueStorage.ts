@@ -73,10 +73,21 @@ export async function saveQueue(session: string, change: Partial<SavedQueue> & {
 }
 
 const queueLock = (session: string) => `omp:queue:${session}`;
+const localLocks = new Map<string, Promise<void>>();
 
 export async function lockQueue<T>(session: string, work: () => Promise<T>): Promise<T> {
-    if (!navigator.locks) return work();
-    return await navigator.locks.request(queueLock(session), work);
+    if (navigator.locks) return await navigator.locks.request(queueLock(session), work);
+    const previous = localLocks.get(session) ?? Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>(resolve => { release = resolve; });
+    localLocks.set(session, current);
+    await previous;
+    try {
+        return await work();
+    } finally {
+        release();
+        if (localLocks.get(session) === current) localLocks.delete(session);
+    }
 }
 
 // All tabs receive agent_end. Do not queue another compact behind the tab

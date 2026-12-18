@@ -49,7 +49,9 @@ export function bindDeferredQueues() {
     function check(id: string) {
         void lockQueue(id, async () => {
             if (closed) return;
-            const { next } = await savedQueue(id);
+            const saved = await savedQueue(id);
+            if (saved.edit) return;
+            const { next } = saved;
             if (!next?.items.length || next.error) return stop(id);
             if (!watched.has(id)) {
                 watched.set(id, subscribeEvents({ kind: 'session', sessionId: id }, event => {
@@ -63,7 +65,7 @@ export function bindDeferredQueues() {
             const result = await deliverNext(next, state, command => agent(id, command), async sending => {
                 if (!sending) queueUpdated(id, next, true);
                 await saveQueue(id, { sending });
-            });
+            }, saved.edit);
             if (result === undefined) return;
             try {
                 await saveQueue(id, { next: result });

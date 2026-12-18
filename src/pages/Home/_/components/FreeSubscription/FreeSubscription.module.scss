@@ -1,0 +1,65 @@
+.freeSubscription {
+
+    background-color: var(--modal-background-color);
+    padding: 28px;
+    border-radius: 24px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+
+    .textContainer {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+
+        h3 {
+            font-size: 20px;
+            font-weight: 500;
+        }
+    
+        p {
+            font-size: 16px;
+            font-weight: 400;
+            line-height: 1.2;
+            opacity: .7;
+        }
+    }
+
+
+    .closeButton {
+        position: absolute;
+        top: 26px;
+        right: 26px;
+        opacity: .4;
+
+        &:hover {
+            opacity: .5;
+        }
+
+        &:active {
+            opacity: .3;
+        }
+    }
+
+    .telegramButton {
+        width: fit-content;
+        background-color: var(--blue-color);
+        color: #fff;
+        font-size: 16px;
+        font-weight: 500;
+        border-radius: 12px;
+        padding: 12px 24px 12px 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+
+        &:hover {
+            opacity: .9;
+        }
+
+        &:active {
+            opacity: .8;
+        }
+    }
+}

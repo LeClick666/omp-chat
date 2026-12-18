@@ -114,9 +114,40 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    strong, .plan { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    strong { font-size: 13px; line-height: 1.35; font-weight: 550; }
-    .plan { margin-left: auto; max-width: 38%; flex-shrink: 0; text-transform: capitalize; }
+    strong {
+        min-width: 0;
+        flex: 1 1 auto;
+        font-size: 13px;
+        line-height: 1.35;
+        font-weight: 550;
+        overflow-wrap: anywhere;
+    }
+    .plan {
+        margin-left: auto;
+        max-width: 38%;
+        flex-shrink: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-transform: capitalize;
+    }
+}
+
+.missing {
+    color: var(--text-second-color);
+    .number, .limit b { color: inherit; }
+    .number, .track { background: var(--line); }
+    .remove {
+        display: grid;
+        place-items: center;
+        flex: none;
+        width: 24px;
+        height: 24px;
+        margin-left: -2px;
+        border-radius: 50%;
+        color: inherit;
+        &:hover, &:focus-visible { background: var(--item-hover-color); color: var(--text-color); }
+    }
 }
 
 .number {

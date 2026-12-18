@@ -4,6 +4,7 @@ import { useChatStore } from '@/shared/store/chat.store';
 import { useChatsStore } from '@/shared/store/chats.store';
 import { bindCompletionSignals, reportCompletion } from '@/shared/store/completion.store';
 import { bindDeferredQueues } from '@/shared/store/deferredQueue';
+import { activityState, shouldKeepActivityWatcher } from '@/shared/utils/chatActivity';
 import { subscribeEvents } from './useAskSSE';
 
 type Reply = OmpMessage & { stopReason?: string; aborted?: boolean };
@@ -47,8 +48,9 @@ function watchActivity(id: string, publish: (id: string, busy: boolean) => void,
         metadata?.abort();
         metadata = new AbortController();
         const { signal } = metadata;
-        void request<{ state?: AgentState }>(`agent/${encodeURIComponent(id)}`, 'GET', undefined, signal).then(({ state }) => {
+        void request<AgentState | { state?: AgentState }>(`agent/${encodeURIComponent(id)}`, 'GET', undefined, signal).then(response => {
             if (signal.aborted) return;
+            const state = activityState(response);
             compacting = !!state?.isCompacting;
             prompt = !!(state?.isStreaming || (state?.isPromptRunning && !compacting));
             bash = !!state?.isBashRunning;
@@ -201,12 +203,14 @@ export function useChatCompletions() {
             }));
         }
         function reconcile() {
-            const { chatId, running, pending } = useChatStore.getState();
+            const { chatId, running: active, pending } = useChatStore.getState();
             const loaded = new Set<string>();
             for (const chat of useChatsStore.getState().chats) if (chat.loaded) loaded.add(chat.id);
-            if (chatId && (running || pending)) loaded.add(chatId);
+            if (chatId && (active || pending)) loaded.add(chatId);
             for (const [id, stop] of watchers) {
-                if (loaded.has(id) || checks.has(id)) continue;
+                // A sessions refresh can briefly omit a still-running background
+                // chat. Keep its watcher until its lifecycle reports idle.
+                if (shouldKeepActivityWatcher(id, loaded, running, checks.has(id))) continue;
                 stop();
                 watchers.delete(id);
                 publish(id, false);

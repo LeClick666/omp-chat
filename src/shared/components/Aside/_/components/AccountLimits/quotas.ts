@@ -1,5 +1,5 @@
 import type { ProviderUsage, UsageWindow } from '@/shared/services/omp';
-import { accountLabel, percent, resetAt, resetTime } from '@/shared/utils/usage';
+import { percent, resetAt, resetTime } from '@/shared/utils/usage';
 
 // OMP reports usage, not the available quota. An absent window is not a full account.
 export function averageLeft(data: ProviderUsage | null, period: 'fiveHour' | 'sevenDay') {
@@ -15,7 +15,9 @@ export function averageLeft(data: ProviderUsage | null, period: 'fiveHour' | 'se
     return count ? percent(total / count) : null;
 }
 
-function quota(window: UsageWindow | undefined, generatedAt: number) {
+export type Quota = { left: number; reset: number | null; title: string } | null;
+
+function quota(window: UsageWindow | undefined, generatedAt: number): Quota {
     if (!window) return null;
     const reset = resetAt(window, generatedAt);
     return {
@@ -23,17 +25,54 @@ function quota(window: UsageWindow | undefined, generatedAt: number) {
         title: reset === null ? 'Время сброса неизвестно' : `Сброс: ${resetTime.format(reset)}`,
     };
 }
+export type Account = {
+    key: string;
+    number: number;
+    name: string;
+    plan: string;
+    provider: string;
+    five: Quota;
+    week: Quota;
+    rank: number;
+};
+export type AccountHistoryEntry = Pick<Account, 'key' | 'number' | 'name' | 'plan' | 'provider'>;
 
-export type Quota = ReturnType<typeof quota>;
+function accountKey(provider: string, label: string | undefined, plan: string, index: number) {
+    const identity = label?.trim().toLowerCase() || `${plan.toLowerCase()}:${index}`;
+    return `${provider.toLowerCase()}:${identity}`;
+}
+
+export function rememberAccounts(history: AccountHistoryEntry[], accounts: Account[]) {
+    let next = history;
+    for (const account of accounts) {
+        const entry: AccountHistoryEntry = {
+            key: account.key, number: account.number, name: account.name, plan: account.plan, provider: account.provider,
+        };
+        const index = next.findIndex(item => item.key === entry.key);
+        if (index < 0) {
+            next = [...next, entry];
+        } else {
+            const previous = next[index];
+            if (previous.number !== entry.number || previous.name !== entry.name
+                || previous.plan !== entry.plan || previous.provider !== entry.provider) {
+                next = next.slice();
+                next[index] = entry;
+            }
+        }
+    }
+    return next;
+}
 
 export function sortedAccounts({ reports, generatedAt }: ProviderUsage) {
     return reports.map((report, index) => {
         const five = quota(report.fiveHour, generatedAt);
         const week = quota(report.sevenDay, generatedAt);
+        const plan = report.bucket || report.plan || report.provider;
         return {
+            key: accountKey(report.provider, report.accountLabel, plan, index),
             number: index + 1,
-            name: accountLabel(report.accountLabel) || `Аккаунт ${index + 1}`,
-            plan: report.bucket || report.plan || report.provider,
+            name: report.accountLabel?.trim() || `Аккаунт ${index + 1}`,
+            plan,
             provider: report.provider,
             five, week,
             // An exhausted weekly allowance also prevents using the short window.

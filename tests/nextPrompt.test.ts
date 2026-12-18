@@ -24,6 +24,15 @@ test('effort and provider can be picked in either order; returning to the active
     expect(selectNext({ ...chat, next: staged }, { model: plain })).toEqual({ model: plain, thinkingLevel: '' });
 });
 
+test('an active queue edit blocks delivery of a stale first prompt', async () => {
+    const commands: string[] = [];
+    const editing = { token: 'edit-1', before: [], items: [{ message: 'old first' }] };
+    const result = await deliverNext(staged, idle, async command => { commands.push(command.type); },
+        async () => { commands.push('checkpoint'); }, editing);
+    expect(result).toBeUndefined();
+    expect(commands).toEqual([]);
+});
+
 test('no model or effort command during tool gaps, streaming, compaction, shell execution, steer or native queue drain', async () => {
     const commands: string[] = [];
     const send = async ({ type }: { type: string }) => { commands.push(type); };

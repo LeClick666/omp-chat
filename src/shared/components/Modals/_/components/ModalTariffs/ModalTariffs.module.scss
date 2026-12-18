@@ -1,0 +1,118 @@
+.modalTariffs {
+    border-radius: 48px;
+    background-color: var(--modal-background-color);
+    padding: 32px;
+    padding-bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    overflow: hidden;
+
+    .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 24px;
+        gap: 24px;
+
+        .headerLeft {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+
+            h1 {
+                font-size: 24px;
+                font-weight: 500;
+            }
+        }
+
+    }
+
+    .dropdownTrigger {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--item-hover-color);
+        border-radius: 16px;
+        transition: all 0.2s;
+        gap: 12px;
+        height: 42px;
+        padding: 0 16px;
+        font-size: 15px;
+        font-weight: 500;
+        user-select: none;
+        color: var(--text-color);
+
+        &:hover {
+            background: var(--item-active-color);
+        }
+
+        svg {
+            width: 20px;
+            height: 20px;
+        }
+    }
+
+    .modalTariffsBottom {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        overflow: hidden;
+ 
+
+        .cards {
+            display: flex;
+            gap: 16px;
+            // min-width: 1082px;
+            min-width: 716px;
+            // min-height: 489px;
+            min-height: 532px;
+        }
+    }
+}
+
+@media (max-width: 1024px) {
+
+    .modalTariffs {
+        border-radius: unset;
+        height: 100dvh;
+        padding: 36px 0 24px 0;
+
+        .header {
+            padding: 0px;
+            align-items: start;
+            padding: 0 24px;
+
+            .headerLeft {
+                flex-direction: column;
+                gap: 16px;
+                align-items: start;
+                width: 100%;
+
+                > div {
+                    width: 100%;
+
+                    > div {
+                        width: 100%;
+                    }
+                }
+            }
+
+            .dropdownTrigger {
+                width: 100%;
+            }
+        }
+
+        .modalTariffsBottom {
+            height: 100%;
+            .cards {
+                min-width: unset;
+                min-height: unset;
+                flex-direction: column;
+                height: 100%;
+                padding: 0 24px;
+                overflow-x: auto;
+            }
+        }
+    }
+}

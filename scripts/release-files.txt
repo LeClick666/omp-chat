@@ -70,6 +70,8 @@ src/shared/components/Chat/_/components/Message/_/components/ui/Table/index.tsx
 src/shared/components/Chat/_/components/Message/_/hooks/useMathPlugins.ts
 src/shared/components/Chat/_/components/Message/_scheme.scss
 src/shared/components/Chat/_/components/Message/index.tsx
+src/shared/components/Chat/_/components/MessageRail/MessageRail.module.scss
+src/shared/components/Chat/_/components/MessageRail/index.tsx
 src/shared/components/Chat/_/components/ScrollDown/ScrollDown.module.scss
 src/shared/components/Chat/_/components/ScrollDown/index.tsx
 src/shared/components/Chat/_/components/StepText/StepText.module.scss
@@ -108,6 +110,8 @@ src/shared/components/PromptInput/_/components/ContextButton/context.ts
 src/shared/components/PromptInput/_/components/ContextButton/index.tsx
 src/shared/components/PromptInput/_/components/SubagentPanel/SubagentPanel.module.scss
 src/shared/components/PromptInput/_/components/SubagentPanel/index.tsx
+src/shared/components/PromptInput/_/components/ThinkingSlider/ThinkingSlider.module.scss
+src/shared/components/PromptInput/_/components/ThinkingSlider/index.tsx
 src/shared/components/PromptInput/_/hooks/useAttachedFiles.ts
 src/shared/components/PromptInput/_/hooks/useMessageSubmit.ts
 src/shared/components/PromptInput/index.tsx

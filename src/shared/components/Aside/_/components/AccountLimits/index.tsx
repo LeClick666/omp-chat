@@ -4,12 +4,29 @@ import { Skeleton } from '@/shared/components/Skeleton';
 import { useProviderUsage } from '@/shared/hooks/useProviderUsage';
 import { IconChevronDown } from '@/shared/icons/IconChevronDown';
 import { IconClose } from '@/shared/icons/IconClose';
-import type { ProviderUsage } from '@/shared/services/omp';
 import { quotaFill, usageColor } from '@/shared/utils/usage';
-import { averageLeft, countdown, sortedAccounts, type Quota } from './quotas';
+import { averageLeft, countdown, rememberAccounts, sortedAccounts, type Account, type AccountHistoryEntry, type Quota } from './quotas';
 import styles from './AccountLimits.module.scss';
 
 const display = (left: number | null) => left === null ? '—' : `${left}%`;
+const ACCOUNT_HISTORY_KEY = 'omp:accountLimitsHistory';
+
+function readAccountHistory(): AccountHistoryEntry[] {
+    try {
+        const saved = JSON.parse(localStorage.getItem(ACCOUNT_HISTORY_KEY) ?? '[]');
+        if (!Array.isArray(saved)) return [];
+        return saved.filter((item): item is AccountHistoryEntry => !!item && typeof item === 'object'
+            && typeof item.key === 'string' && typeof item.number === 'number'
+            && typeof item.name === 'string' && typeof item.plan === 'string' && typeof item.provider === 'string');
+    } catch {
+        return [];
+    }
+}
+
+function saveAccountHistory(history: AccountHistoryEntry[]) {
+    try { localStorage.setItem(ACCOUNT_HISTORY_KEY, JSON.stringify(history)); }
+    catch { /* Keep the limits panel usable when storage is unavailable. */ }
+}
 
 function Summary({ label, left, busy }: { label: string; left: number | null; busy: boolean }) {
     return <span className={styles.stat}>
@@ -42,8 +59,18 @@ function Limit({ label, quota, now }: { label: string; quota: Quota; now: number
     </div>;
 }
 
-function Accounts({ data }: { data: ProviderUsage }) {
-    const accounts = useMemo(() => sortedAccounts(data), [data]);
+type AccountRow = Account & { missing?: boolean };
+
+function Accounts({ accounts, history, remove }: {
+    accounts: Account[]; history: AccountHistoryEntry[]; remove: (key: string) => void;
+}) {
+    const rows = useMemo<AccountRow[]>(() => {
+        const current = new Set(accounts.map(account => account.key));
+        const missing = history.filter(account => !current.has(account.key)).map(account => ({
+            ...account, five: null, week: null, rank: -1, missing: true,
+        }));
+        return [...accounts, ...missing];
+    }, [accounts, history]);
     const [now, setNow] = useState(() => Date.now());
     useEffect(() => {
         if (!accounts.some(({ five, week }) => five?.reset != null || week?.reset != null)) return;
@@ -62,12 +89,19 @@ function Accounts({ data }: { data: ProviderUsage }) {
             <span>Сброс через</span>
         </div>
         <ol className={styles.list} aria-label="Аккаунты по остатку квоты" tabIndex={0}>
-            {accounts.map(account => (
-                <li key={account.number}>
+            {rows.map(account => (
+                <li key={account.key} className={account.missing ? styles.missing : undefined}>
                     <div className={styles.account}>
                         <span className={styles.number} title={`Аккаунт ${account.number}`}>{account.number}</span>
                         <strong title={account.name}>{account.name}</strong>
-                        <span className={styles.plan} title={account.provider}>{account.plan}</span>
+                        <span className={styles.plan} title={account.provider}>
+                            {account.missing ? 'Сессия недоступна' : account.plan}
+                        </span>
+                        {account.missing && <button type="button" className={styles.remove}
+                            aria-label={`Удалить ${account.name} из истории аккаунтов`} title="Удалить из истории"
+                            onClick={() => remove(account.key)}>
+                            <IconClose size={14} fill="currentColor" />
+                        </button>}
                     </div>
                     <Limit label="5 ч" quota={account.five} now={now} />
                     <Limit label="7 дн." quota={account.week} now={now} />
@@ -79,9 +113,19 @@ function Accounts({ data }: { data: ProviderUsage }) {
 
 export function AccountLimits() {
     const { data, loading, failed, refresh } = useProviderUsage();
+    const accounts = useMemo(() => data ? sortedAccounts(data) : [], [data]);
+    const [history, setHistory] = useState(readAccountHistory);
     const busy = !data && !failed;
     const five = averageLeft(data, 'fiveHour');
     const week = averageLeft(data, 'sevenDay');
+    const knownCount = useMemo(() => new Set([...history.map(account => account.key), ...accounts.map(account => account.key)]).size,
+        [history, accounts]);
+    useEffect(() => {
+        const next = rememberAccounts(history, accounts);
+        if (next === history) return;
+        setHistory(next);
+        saveAccountHistory(next);
+    }, [accounts, history]);
     const id = useId();
     const trigger = useRef<HTMLButtonElement>(null);
     const panel = useRef<HTMLDivElement>(null);
@@ -98,6 +142,12 @@ export function AccountLimits() {
         return () => window.removeEventListener('resize', position);
     }, [open]);
 
+    function removeHistory(key: string) {
+        const next = history.filter(account => account.key !== key);
+        setHistory(next);
+        saveAccountHistory(next);
+    }
+
     return <>
         <button ref={trigger} className={styles.summary} type="button" popovertarget={id}
             aria-haspopup="dialog" aria-expanded={open} title="Средний остаток квот по всем аккаунтам"
@@ -112,7 +162,7 @@ export function AccountLimits() {
             {open && <>
                 <header>
                     <h2>Лимиты аккаунтов</h2>
-                    {data && <span className={styles.count}>{data.reports.length}</span>}
+                    {!!knownCount && <span className={styles.count}>{knownCount}</span>}
                     <button type="button" aria-label="Обновить лимиты" title="Обновить лимиты" disabled={loading}
                         onClick={() => void refresh(true)}>
                         <svg viewBox="0 0 24 24" width="17" height="17" stroke="currentColor" stroke-width="1.8"
@@ -125,7 +175,7 @@ export function AccountLimits() {
                     </button>
                 </header>
                 {failed && <p role="alert">Не удалось обновить лимиты.</p>}
-                {busy ? <AccountRows /> : data?.reports.length ? <Accounts data={data} /> : !failed &&
+                {busy ? <AccountRows /> : knownCount ? <Accounts accounts={accounts} history={history} remove={removeHistory} /> : !failed &&
                     <p role="status">OMP не передал данные о лимитах.</p>}
             </>}
         </div>

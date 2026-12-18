@@ -1,5 +1,5 @@
 import { memo } from 'preact/compat';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { IconBrain } from '@/shared/icons/IconBrain';
 import { IconChevronDown } from '@/shared/icons/IconChevronDown';
 import { useUIStore } from '@/shared/store/ui.store';
@@ -12,11 +12,28 @@ import styles from './ReasoningBlock.module.scss';
 
 const recentCount = 4;
 
-export const ReasoningBlock = memo(function ReasoningBlock({ steps, liveFrom }: { steps: WorkStep[]; liveFrom?: number }) {
+export const ReasoningBlock = memo(function ReasoningBlock({ steps, liveFrom, id }: {
+    steps: WorkStep[]; liveFrom?: number; id: string;
+}) {
     const live = liveFrom !== undefined;
     const display = useUIStore(s => s.toolDisplay);
+    const singleWorkBlock = useUIStore(s => s.singleWorkBlock);
+    const openWorkBlock = useUIStore(s => s.openWorkBlock);
+    const setOpenWorkBlock = useUIStore(s => s.setOpenWorkBlock);
     const [expanded, setExpanded] = useState(live);
     const [showAll, setShowAll] = useState(!live);
+    const exclusiveStarted = useRef(false);
+    useEffect(() => {
+        if (!singleWorkBlock) {
+            exclusiveStarted.current = false;
+            return;
+        }
+        if (live && !exclusiveStarted.current && openWorkBlock !== id) {
+            exclusiveStarted.current = true;
+            setOpenWorkBlock(id);
+        }
+    }, [singleWorkBlock, live, openWorkBlock, id, setOpenWorkBlock]);
+    const isExpanded = singleWorkBlock ? openWorkBlock === id : expanded;
     const visible = display === 'hidden' ? steps.filter(s => s.kind === 'summary')
         : steps.every(showWorkStep) ? steps : steps.filter(showWorkStep);
     // Reopening the disclosure or showing earlier steps isn't a new arrival.
@@ -30,12 +47,17 @@ export const ReasoningBlock = memo(function ReasoningBlock({ steps, liveFrom }: 
         if (active >= 0) start = Math.min(start, active);
     }
     const title = visible.some(s => s.kind === 'tool') ? 'Ход работы' : 'Пояснения';
+    function toggle() {
+        const next = !isExpanded;
+        setExpanded(next);
+        if (singleWorkBlock) setOpenWorkBlock(next ? id : null);
+    }
     return (
         <section className={styles.reasoningSection} aria-label={title} data-live={live || undefined}>
-            <button type="button" className={styles.reasoningToggle} onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
+            <button type="button" className={styles.reasoningToggle} onClick={toggle} aria-expanded={isExpanded}>
                 <IconBrain color="currentColor" />{title}<span>{visible.length}</span><IconChevronDown />
             </button>
-            <Unfold open={expanded}>{() => <div className={styles.reasoningItems}>
+            <Unfold open={isExpanded}>{() => <div className={styles.reasoningItems}>
                 {!!start && <button className={styles.more} onClick={() => setShowAll(true)}>Показать предыдущие шаги · {start}</button>}
                 {(start ? visible.slice(start) : visible).map((step, index) => step.kind === 'tool' ? (
                     <ToolActivity key={`${step.toolCallId}:${display}`} tool={step} expanded={display === 'expanded'}

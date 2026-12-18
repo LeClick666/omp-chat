@@ -1,0 +1,54 @@
+.button {
+    height: 34px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    font-weight: 500;
+    transition: width 0.3s ease, gap 0.3s ease;
+    overflow: hidden;
+    white-space: nowrap;
+    color: var(--blue-color);
+
+    svg {
+        flex-shrink: 0;
+    }
+
+    span {
+        overflow: hidden;
+        white-space: nowrap;
+        transition: max-width 0.3s ease, opacity 0.2s ease;
+        font-size: 13.3333px;
+        user-select: none;
+    }
+
+    .textExpanded {
+        opacity: 1;
+        transition: max-width 0.3s ease, opacity 0.2s ease 0.1s;
+    }
+
+    .textCollapsed {
+        opacity: 0;
+        transition: max-width 0.3s ease, opacity 0.15s ease;
+    }
+
+    &:hover {
+        background-color: var(--item-hover-color);
+    }
+
+    &:not(.active) {
+        svg {
+            opacity: 0.3;
+        }
+    }
+
+    &.active {
+        gap: 8px;
+        background-color: var(--blue-background-color);
+        svg {
+            opacity: 1;
+        }
+    }
+}
+

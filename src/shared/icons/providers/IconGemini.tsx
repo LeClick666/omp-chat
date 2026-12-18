@@ -1,0 +1,3 @@
+export function IconGemini() {  
+    return <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none"><g clip-path="url(#geminiClip)"><path fill="url(#geminiGradient)" d="M18 9.018A9.587 9.587 0 0 0 9.018 18h-.036A9.586 9.586 0 0 0 0 9.018v-.036A9.586 9.586 0 0 0 8.982 0h.036A9.587 9.587 0 0 0 18 8.982v.036Z"/></g><defs><radialGradient id="geminiGradient" cx="0" cy="0" r="1" gradientTransform="rotate(18.683 -21.343 9.088) scale(19.1588 153.474)" gradientUnits="userSpaceOnUse"><stop offset=".067" stop-color="#9168C0"/><stop offset=".343" stop-color="#5684D1"/><stop offset=".672" stop-color="#1BA1E3"/></radialGradient><clipPath id="geminiClip"><path fill="#fff" d="M0 0h18v18H0z"/></clipPath></defs></svg>;
+}

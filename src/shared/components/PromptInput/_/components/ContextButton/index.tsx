@@ -158,9 +158,10 @@ export function ContextButton() {
             box.style.setProperty('--available', `${flip ? below : above}px`);
         };
         position();
-        // Re-anchor when the effort label replaces its skeleton or changes width.
+        // The slider can disappear when the selected model has no reasoning levels.
         const toolbar = new ResizeObserver(position);
         toolbar.observe(button.parentElement!);
+        toolbar.observe(button.parentElement!.parentElement!);
         window.addEventListener('resize', position);
         return () => {
             toolbar.disconnect();

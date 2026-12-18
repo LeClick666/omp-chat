@@ -54,7 +54,7 @@ function Choice<T extends string | number>({ icon, label, help, options, value, 
 }
 
 function Switch({ icon, label, help, checked, disabled, onChange }: {
-    icon: 'resume' | 'sound' | 'bell' | 'updates'; label: string; help?: string; checked: boolean | null; disabled?: boolean;
+    icon: 'resume' | 'sound' | 'bell' | 'steps' | 'updates'; label: string; help?: string; checked: boolean | null; disabled?: boolean;
     onChange: (enabled: boolean) => void;
 }) {
     const id = useId();
@@ -230,6 +230,8 @@ function ChatSettings() {
     const tools = useChatStore(s => s.tools);
     const toolDisplay = useUIStore(s => s.toolDisplay);
     const setToolDisplay = useUIStore(s => s.setToolDisplay);
+    const singleWorkBlock = useUIStore(s => s.singleWorkBlock);
+    const setSingleWorkBlock = useUIStore(s => s.setSingleWorkBlock);
     const autoCompact = useUIStore(s => s.autoCompact);
     const setAutoCompact = useUIStore(s => s.setAutoCompact);
     const [autoResume, setAutoResume] = useState<boolean | null>(null);
@@ -264,6 +266,9 @@ function ChatSettings() {
                     options={toolOptions} onChange={tools => useChatStore.setState({ tools })} />
                 <Choice icon="steps" label="Ход работы инструментов" value={toolDisplay}
                     options={displayOptions} onChange={setToolDisplay} />
+                <Switch icon="steps" label="Только один раскрытый ход работы"
+                    help="При открытии нового блока предыдущий сворачивается."
+                    checked={singleWorkBlock} onChange={setSingleWorkBlock} />
                 <Choice icon="compact" label="Автокомпакт" value={autoCompact} options={compactOptions}
                     help={autoCompact === 100 ? 'OMP может сжать контекст раньше, чтобы не превысить лимит.'
                         : 'Сжимать контекст после ответа, когда он заполнен на выбранный процент.'}

@@ -67,8 +67,16 @@
     .promptInputBottom {
         width: 100%;
         display: flex;
+        align-items: center;
         flex-shrink: 0;
         justify-content: space-between;
+
+        @container (max-width: 560px) {
+            flex-wrap: wrap;
+            justify-content: flex-start;
+            gap: 6px;
+            .actions { margin-left: auto; }
+        }
 
         .iconGroup {
             display: flex;
@@ -100,31 +108,7 @@
             align-items: center;
             gap: 8px;
             min-width: 0;
-            font-size: 14px;
-            color: var(--text-second-color);
-
-            .thinking {
-                display: flex;
-                align-items: center;
-                gap: 4px;
-                min-width: 0;
-                height: 34px;
-                margin: 0 -4px;
-                padding: 0 6px;
-                border-radius: 12px;
-                font: inherit;
-                color: inherit;
-                white-space: nowrap;
-
-                span { overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
-                svg { flex-shrink: 0; opacity: .75; transition: transform .16s ease; }
-                &:enabled:hover, &[aria-expanded='true'] {
-                    color: var(--text-color);
-                    background: var(--item-hover-color);
-                }
-                &[aria-expanded='true'] svg { transform: rotate(180deg); }
-            }
-
+            @container (max-width: 560px) { display: contents; }
         }
     }
 
@@ -160,14 +144,6 @@
     }
 }
 
-.deferred {
-    flex: none;
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: currentColor;
-}
-
 .queueError {
     display: flex;
     align-items: center;
@@ -200,18 +176,6 @@
     color: var(--text-second-color);
     opacity: .7;
     user-select: none;
-}
-
-.effortBars {
-    display: flex;
-    align-items: flex-end;
-    gap: 2px;
-    i {
-        width: 2px;
-        border-radius: 2px;
-        background: var(--border-color-2);
-        &.filled { background: currentColor; }
-    }
 }
 
 .dropOverlay {

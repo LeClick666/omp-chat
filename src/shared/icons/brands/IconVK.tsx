@@ -1,0 +1,5 @@
+export function IconVK() {
+    return (
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none"><g clip-path="url(#vk-clip)"><mask id="vk-mask" width="18" height="18" x="0" y="0" maskUnits="userSpaceOnUse" style="mask-type:luminance"><path fill="#fff" d="M17.91 0H.09v18H17.91V0Z"/></mask><g mask="url(#vk-mask)"><path fill="#07F" d="M.089 8.64c0-4.073 0-6.11 1.253-7.375C2.594 0 4.61 0 8.643 0h.713c4.033 0 6.05 0 7.302 1.265C17.91 2.531 17.91 4.567 17.91 8.64v.72c0 4.073 0 6.11-1.253 7.375C15.405 18 13.388 18 9.356 18h-.713c-4.032 0-6.049 0-7.301-1.265C.089 15.469.089 13.433.089 9.36v-.72Z"/><path fill="#fff" d="M9.571 12.968c-4.061 0-6.378-2.813-6.475-7.493h2.035c.067 3.435 1.567 4.89 2.755 5.19v-5.19h1.916v2.963c1.173-.128 2.405-1.478 2.821-2.963h1.916c-.32 1.83-1.656 3.18-2.606 3.735.95.45 2.473 1.628 3.052 3.758h-2.11c-.452-1.425-1.58-2.528-3.073-2.678v2.678h-.23Z"/></g></g><defs><clipPath id="vk-clip"><path fill="#fff" d="M0 0h18v18H0z"/></clipPath></defs></svg>
+    );
+}

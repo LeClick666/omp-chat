@@ -1,0 +1,123 @@
+.hint {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.tooltip {
+	position: fixed;
+	max-width: 300px;
+	z-index: 99999;
+	opacity: 0;
+	transition: opacity 0.15s ease-in-out;
+	pointer-events: none;
+
+	&.show {
+		opacity: 1;
+	}
+
+	&.hide {
+		opacity: 0;
+	}
+
+	&.interactive {
+		cursor: auto;
+	}
+
+	.content {
+		position: relative;
+		background: var(--bg-tooltip);
+		color: var(--text-tooltip);
+		padding: 12px;
+		border-radius: 12px;
+		font-size: 13px;
+		font-weight: 400;
+		word-wrap: break-word;
+
+		&::before {
+			content: '';
+			position: absolute;
+			width: 0;
+			height: 0;
+			border-style: solid;
+			border-width: 6px;
+			border-color: transparent;
+		}
+
+        p {
+            font-size: 15px;
+            line-height: 1.2;
+        }
+
+        a {
+            color: var(--blue-color);
+            // text-decoration: underline;
+        }
+	}
+
+	&.top .content::before {
+		bottom: -6px;
+		left: 50%;
+		transform: translateX(-50%);
+		border-top-color: var(--bg-tooltip);
+		border-bottom-width: 0;
+		border-left-color: transparent;
+		border-right-color: transparent;
+	}
+
+	&.bottom .content::before {
+		top: -6px;
+		left: 50%;
+		transform: translateX(-50%);
+		border-bottom-color: var(--bg-tooltip);
+		border-top-width: 0;
+		border-left-color: transparent;
+		border-right-color: transparent;
+	}
+
+	&.left .content::before {
+		right: -6px;
+		top: 50%;
+		transform: translateY(-50%);
+		border-left-color: var(--bg-tooltip);
+		border-right-width: 0;
+		border-top-color: transparent;
+		border-bottom-color: transparent;
+	}
+
+	&.right .content::before {
+		left: -6px;
+		top: 50%;
+		transform: translateY(-50%);
+		border-right-color: var(--bg-tooltip);
+		border-left-width: 0;
+		border-top-color: transparent;
+		border-bottom-color: transparent;
+	}
+}
+
+@media (prefers-color-scheme: dark) {
+	.tooltip {
+		--bg-tooltip: #222;
+		--text-tooltip: #ffffff;
+	}
+}
+
+@media (prefers-color-scheme: light) {
+	.tooltip {
+		--bg-tooltip: #000;
+		--text-tooltip: #ffffff;
+	}
+}
+
+// Custom theme support (if your app has theme classes)
+// :global(.theme-dark) .tooltip {
+// 	--bg-tooltip: rgba(50, 50, 50, 0.95);
+// 	--text-tooltip: #ffffff;
+// }
+
+// :global(.theme-light) .tooltip {
+// 	--bg-tooltip: rgba(30, 30, 30, 0.95);
+// 	--text-tooltip: #ffffff;
+// }
+

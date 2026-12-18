@@ -58,6 +58,7 @@
     display: flex;
     align-items: baseline;
     gap: 16px;
+    min-width: 0;
     position: relative;
     padding: 4px 0;
     &::before {
@@ -71,6 +72,11 @@
         background: var(--reasoning-circle-color);
         box-shadow: 0 0 0 3px var(--background-color);
     }
-    .description { line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .description {
+        min-width: 0;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+    }
     small { margin-left: auto; font-size: 12px; white-space: nowrap; }
 }

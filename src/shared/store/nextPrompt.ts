@@ -1,5 +1,5 @@
 import type { AgentState, Model, Models } from '@/shared/services/omp';
-import type { QueuedPrompt } from './queueEdit';
+import type { QueueEdit, QueuedPrompt } from './queueEdit';
 
 export type PromptChoice = { model?: Model; thinkingLevel?: string };
 export type NextPrompt = PromptChoice & { items: QueuedPrompt[]; error?: string };
@@ -42,8 +42,11 @@ export async function applyChoice(choice: PromptChoice, send: Send) {
 // one-at-a-time queue. Never replay a message on an ambiguous disconnect.
 export async function deliverNext(
     next: NextPrompt, state: AgentState | undefined, send: Send, checkpoint: (index: number) => Promise<void>,
+    edit?: QueueEdit | null,
 ): Promise<NextPrompt | null | undefined> {
-    if (!next.items.length || next.error || !canStartPrompt(state)) return;
+    // An open editor owns the first queued prompt. Do not start a stale
+    // snapshot while the user is replacing that prompt.
+    if (edit || !next.items.length || next.error || !canStartPrompt(state)) return;
     let sent = 0;
     try {
         await applyChoice(next, send);

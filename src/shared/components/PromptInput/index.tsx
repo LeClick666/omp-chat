@@ -1,8 +1,5 @@
 import type { RefObject } from 'preact';
 import { memo } from 'preact/compat';
-import { Dropdown } from '@/shared/components/Dropdown';
-import { Skeleton } from '@/shared/components/Skeleton';
-import { IconSuccess } from '@/shared/icons/IconSuccess';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { IconClose } from '@/shared/icons/IconClose';
 import { IconImage } from '@/shared/icons/IconImage';
@@ -13,8 +10,7 @@ import { IconArrowUp } from '@/shared/icons/IconArrowUp';
 import { IconPaperclip } from '@/shared/icons/chat/IconPaperclip';
 import { IconSend } from '@/shared/icons/chat/IconSend';
 import { IconStop } from '@/shared/icons/IconStop';
-import { IconChevronDown } from '@/shared/icons/IconChevronDown';
-import { modelLoading, useChatStore } from '@/shared/store/chat.store';
+import { useChatStore } from '@/shared/store/chat.store';
 import { insertionIndex } from '@/shared/store/queueEdit';
 import { imageTypes, useAttachedFiles } from './_/hooks/useAttachedFiles';
 import { useMessageSubmit } from './_/hooks/useMessageSubmit';
@@ -22,54 +18,8 @@ import { AttachedFiles } from './_/components/AttachedFiles';
 import { AskPanel } from './_/components/AskPanel';
 import { ContextButton } from './_/components/ContextButton';
 import { SubagentPanel } from './_/components/SubagentPanel';
+import { ThinkingSlider } from './_/components/ThinkingSlider';
 import styles from './PromptInput.module.scss';
-
-const levels: Record<string, string> = {
-    off: 'Без рассуждений', auto: 'Авто', minimal: 'Минимум', low: 'Низкий', medium: 'Средний', high: 'Высокий',
-    xhigh: 'Очень высокий', max: 'Максимум', persistent: 'Постоянный',
-};
-
-const ThinkingLevel = memo(function ThinkingLevel() {
-    const models = useChatStore(s => s.models);
-    const model = useChatStore(s => s.next?.model ?? s.model) ?? models?.defaultModel;
-    const level = useChatStore(s => s.next?.thinkingLevel ?? s.thinkingLevel);
-    const deferred = useChatStore(s => s.next?.thinkingLevel !== undefined && s.next.thinkingLevel !== s.thinkingLevel);
-    const disabled = useChatStore(s => s.pending || s.loading || !!s.connectionError);
-    const change = useChatStore(s => s.changeThinking);
-    const loading = useChatStore(modelLoading);
-    if (loading) return <div className={styles.thinking} role="status" aria-label="Загрузка уровня рассуждений">
-        <Skeleton width={94} height={10} />
-    </div>;
-    const options = models?.modelList.find(m => m.id === model?.modelId && m.provider === model.provider)?.thinkingLevels;
-    if (!options?.length) return null;
-    const label = 'Уровень рассуждений';
-    const current = levels[level] || level || 'По умолчанию';
-    const items = options.map((value, index) => ({
-        id: value,
-        icon: <span className={styles.effortBars} aria-hidden="true">
-            {options.map((step, i) => step !== 'off' && <i key={step} style={{ height: 4 + 2 * i }}
-                className={i <= index ? styles.filled : undefined} />)}
-        </span>,
-        children: levels[value] ?? value,
-        rightIcon: value === level ? <IconSuccess /> : undefined,
-        disabled,
-        onSelect: () => { if (value !== level) void change(value); },
-    }));
-    return <Dropdown items={items} selection={{ label, value: level }} placement="top-left"
-        trigger={({ isOpen, toggle, ref }) => (
-            <button type="button" ref={ref} className={styles.thinking} disabled={disabled}
-                title={deferred ? 'Со следующего запроса' : label} aria-description={deferred ? 'Со следующего запроса' : undefined}
-                aria-label={`${label}: ${current}`} aria-haspopup="listbox" aria-expanded={isOpen} onClick={toggle}
-                onKeyDown={event => {
-                    if (!isOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-                        event.preventDefault();
-                        toggle();
-                    }
-                }}>
-                <span>{current}</span>{deferred && <i className={styles.deferred} aria-hidden="true" />}<IconChevronDown />
-            </button>
-        )} />;
-});
 
 function Pencil() {
     return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -263,7 +213,7 @@ export function PromptInput({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) 
                             <IconPaperclip />
                         </button>
                     </div>
-                    <ThinkingLevel />
+                    <ThinkingSlider />
                     <ContextButton />
                 </div>
                 <div className={styles.actions}>

@@ -1,5 +1,5 @@
 import type { RefObject } from 'preact';
-import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { memo } from 'preact/compat';
 import { useChatStore } from '@/shared/store/chat.store';
 import { useAskStore } from '@/shared/store/ask.store';
@@ -7,20 +7,21 @@ import type { ChatMessage, Entry, ToolStep, WorkStep } from '@/shared/store/stre
 import { Skeleton } from '@/shared/components/Skeleton';
 import { Activity, replyActivity } from './_/components/Activity';
 import { Message } from './_/components/Message';
+import { MessageRail } from './_/components/MessageRail';
 import { ReasoningBlock } from './_/components/Message/_/components/ReasoningBlock';
 import { ScrollDown } from './_/components/ScrollDown';
 import styles from './Chat.module.scss';
 
 type BubbleRef = RefObject<HTMLDivElement>;
 
-const History = memo(function History({ messages, count, submitted, lastBubble }: {
-    messages: Entry[]; count: number; submitted: ChatMessage | null; lastBubble: BubbleRef;
+const History = memo(function History({ messages, count, submitted, lastBubble, scope }: {
+    messages: Entry[]; count: number; submitted: ChatMessage | null; lastBubble: BubbleRef; scope: string;
 }) {
     // Preserve the animated DOM node when OMP gives the local echo its permanent id.
     const lastUser = submitted ? count : messages.findLastIndex(item => item.role === 'user');
     const rows = messages.map((item, index) => {
         if (index >= count) return null;
-        if (item.role === 'work') return <ReasoningBlock key={item.id} steps={item.steps} />;
+        if (item.role === 'work') return <ReasoningBlock key={item.id} id={`${scope}:history:${item.id}`} steps={item.steps} />;
         return <Message key={item.role === 'user' ? `user-${index}` : item.id} message={item}
             bubbleRef={index === lastUser ? lastBubble : undefined} />;
     });
@@ -89,6 +90,7 @@ export function Chat({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) {
     const partial = useChatStore(s => s.partial);
     const running = useChatStore(s => s.running);
     const session = useChatStore(s => s.chatId);
+    const workScope = session ?? 'new';
     const waiting = useAskStore(s => !!session && s.has(session));
     const compacting = useChatStore(s => s.manualCompact || s.compacting);
     const activeTools = useChatStore(s => s.activeTools);
@@ -97,6 +99,7 @@ export function Chat({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) {
     const content = useRef<HTMLDivElement>(null);
     const lastBubble = useRef<HTMLDivElement>(null);
     const follow = useRef(true);
+    const onJump = useCallback((atBottom: boolean) => { follow.current = atBottom; }, []);
     const last = messages.at(-1);
     const tail = running && !submitted && last?.role === 'work' ? last : null;
     const steps = useMemo(() => liveSteps(tail?.steps, partial?.steps, activeTools), [tail, partial?.steps, activeTools]);
@@ -130,8 +133,9 @@ export function Chat({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) {
                 <div ref={content} className={styles.content}>
                     {loading ? <HistorySkeleton /> : <>
                         <History messages={messages} count={messages.length - (tail ? 1 : 0)}
-                            submitted={submitted} lastBubble={lastBubble} />
-                        {running && !!steps?.length && <ReasoningBlock key="live" steps={steps} liveFrom={tail?.steps.length ?? 0} />}
+                            submitted={submitted} lastBubble={lastBubble} scope={workScope} />
+                        {running && !!steps?.length && <ReasoningBlock key="live" id={`${workScope}:live`}
+                            steps={steps} liveFrom={tail?.steps.length ?? 0} />}
                         {partial?.message && <Message message={partial.message} streaming />}
                         {(running || compacting) && <Activity kind={
                             waiting ? 'waiting' : compacting ? 'compacting' : replyActivity(activeTools, partial)
@@ -139,6 +143,8 @@ export function Chat({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) {
                     </>}
                 </div>
             </div>
+            {!loading && <MessageRail container={container} messages={messages} submitted={submitted}
+                livePreview={partial?.message?.message.slice(0, 120)} onJump={onJump} />}
             {!!messages.length && <ScrollDown chatContainerRef={container} messages={messages} />}
         </>
     );

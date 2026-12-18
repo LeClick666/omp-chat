@@ -7,9 +7,10 @@
     container-type: inline-size;
     --task-width: clamp(270px, 26cqi, 320px);
 
-    // Keep the transcript centred when the right margin already fits the card.
+    --rail-right: 14px;
     &:has(.topNavigation [data-tasks-open]) {
-        --task-gutter: clamp(0px, 796px + 2 * var(--task-width) + 88px - 100cqi, var(--task-width) + 16px);
+        --rail-right: calc(var(--task-width) + 32px);
+        --mobile-rail: none;
     }
     scrollbar-gutter: stable;
     background: transparent;

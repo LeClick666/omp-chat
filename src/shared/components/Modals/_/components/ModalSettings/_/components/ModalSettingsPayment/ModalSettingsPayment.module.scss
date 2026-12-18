@@ -1,0 +1,198 @@
+.settingsContainer {
+	height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+
+    h3 {
+        font-weight: 500;
+    }
+
+    hr {
+        height: 1px;
+        border: none;
+    }
+
+    > hr {
+        background-color: var(--border-color-2);
+    }
+
+    .settingItems {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+		height: 100%;
+		overflow-y: auto;
+
+        .settingItems__item {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            justify-content: space-between;
+            min-height: 24px;
+            font-size: 15px;
+            font-weight: 500;
+
+            &.paymentMethodsItem {
+                align-items: flex-start;
+                flex-direction: column;
+                
+                > span {
+                    margin-bottom: 4px;
+                }
+            }
+
+            .planName {
+                small {
+                    font-size: 14px;
+                    font-weight: 500;
+                    color: var(--text-second-color);
+                }
+
+                .planNameMoreButton {
+                    color: var(--blue-color);
+                }
+            }
+
+            .tariffButtons {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+            }
+        }
+
+        hr {
+            background-color: var(--border-color);
+        }
+    }
+}
+
+.planNameSeparator {
+    font-size: 13px;
+    padding: 0 6px;
+    color: var(--text-second-color);
+}
+
+.openTariffsButton {
+    color: var(--blue-color);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.cancelSubscriptionButton {
+    color: var(--red-color);
+    font-size: 14px;
+    font-weight: 500;
+
+    &.green {
+        color: var(--green-color);
+    }
+}
+
+.paymentMethods {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+
+    .loadingText,
+    .noPaymentMethods {
+        font-size: 14px;
+        color: var(--text-second-color);
+        font-weight: 400;
+    }
+
+    .paymentMethodCard {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 16px 16px 24px;
+        border-radius: 16px;
+        background-color: var(--item-hover-color);
+        gap: 16px;
+        transition: background-color 0.2s ease;
+
+        &:hover {
+            background-color: var(--item-active-color);
+        }
+
+        .paymentMethodInfo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex: 1;
+            flex-wrap: wrap;
+
+            .paymentMethodBrand {
+                font-size: 15px;
+                font-weight: 600;
+                color: var(--text-color);
+                min-width: 100px;
+            }
+
+            .paymentMethodLast4 {
+                font-size: 15px;
+                font-weight: 500;
+                color: var(--text-second-color);
+                font-variant-numeric: tabular-nums;
+            }
+        }
+
+        .paymentMethodActions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+
+            .defaultBadge {
+                font-size: 13px;
+                font-weight: 500;
+                padding: 6px 12px;
+                border-radius: 8px;
+                background-color: var(--green-color);
+                color: white;
+                white-space: nowrap;
+            }
+
+            .setDefaultButton {
+                font-size: 13px;
+                font-weight: 500;
+                color: var(--blue-color);
+                padding: 6px 12px;
+                border-radius: 8px;
+                transition: background-color 0.2s ease;
+
+                @media (hover: hover) and (pointer: fine) {
+                    &:hover {
+                        background-color: var(--item-hover-color);
+                    }
+                }
+
+                &:active {
+                    background-color: var(--item-active-color);
+                }
+            }
+
+            .deleteButton {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 32px;
+                height: 32px;
+                border-radius: 8px;
+                color: var(--red-color);
+                transition: background-color 0.2s ease;
+
+                @media (hover: hover) and (pointer: fine) {
+                    &:hover {
+                        background-color: var(--item-hover-color);
+                    }
+                }
+
+                &:active {
+                    background-color: var(--item-active-color);
+                }
+            }
+        }
+    }
+}
+

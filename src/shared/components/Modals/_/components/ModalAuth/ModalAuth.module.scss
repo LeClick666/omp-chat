@@ -1,0 +1,154 @@
+.modalAuth {
+    border-radius: 32px;
+    background-color: var(--modal-background-color);
+    padding: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    width: 400px;
+    
+    @media (max-width: 1024px) {
+        width: 100%;
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
+    }
+
+    button {
+        height: 48px;
+        border-radius: 12px;
+        font-size: 16px;
+        // font-weight: 500;
+    }
+
+    .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 24px;
+
+        h1 {
+            width: 100%;
+            font-size: 24px;
+            font-weight: 500;
+            text-align: center;
+            line-height: 1.2;
+        }
+    }
+
+    p {
+        color: var(--text-second-color);
+        text-align: center;
+        line-height: 1.2;
+    }
+
+    .emailLoginBlock {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+
+        input {
+            height: 48px;
+            box-shadow: inset 0 0 0 1px var(--border-color);
+            border-radius: 12px;
+            padding: 0 18px;
+
+            &:focus {
+                box-shadow: inset 0 0 0 1px var(--border-color-2);
+            }
+        }
+
+        button {
+            background-color: #0f0f0f;
+            color: #fff;
+            padding: 12px 0;
+
+            &:hover {
+                opacity: .9;
+            }
+    
+            &:active {
+                opacity: .8;
+            }
+        }
+    }
+
+    .orBlock {
+        hr {
+            width: 100%;
+            border-color: var(--border-color);
+        }
+        display: flex;
+        align-items: center;
+        gap: 24px;
+    }
+
+    .fastLoginBlock {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+
+        .button {
+            color: var(--text-color);
+            // box-shadow: inset 0 0 0 1px var(--border-color);
+            background-color: var(--auth-button-background-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+
+            border-radius: 12px;
+            height: 54px;
+
+            &:hover {
+                background-color: var(--item-hover-color);
+            }
+
+            &:active {
+                // opacity: .8;
+                background-color: var(--item-active-color);
+            }
+
+            &:disabled {
+                opacity: 0.6;
+                cursor: not-allowed;
+            }
+        }
+
+        .buttonPolling {
+            position: relative;
+            overflow: hidden;
+
+            &::after {
+                content: '';
+                position: absolute;
+                top: 0;
+                left: -100%;
+                width: 100%;
+                height: 100%;
+                background: linear-gradient(
+                    90deg,
+                    transparent,
+                    rgba(255, 255, 255, 0.1),
+                    transparent
+                );
+                animation: shimmer 1.5s infinite;
+            }
+        }
+
+        @keyframes shimmer {
+            0% {
+                left: -100%;
+            }
+            100% {
+                left: 100%;
+            }
+        }
+    }
+
+    .errorText {
+        color: var(--red-color);
+        font-size: 14px;
+        text-align: center;
+        margin: 0;
+    }
+}

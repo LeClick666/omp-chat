@@ -11,6 +11,10 @@ type UIState = {
     theme: Theme;
     toolDisplay: ToolDisplay;
     setToolDisplay: (display: ToolDisplay) => void;
+    singleWorkBlock: boolean;
+    setSingleWorkBlock: (enabled: boolean) => void;
+    openWorkBlock: string | null;
+    setOpenWorkBlock: (id: string | null) => void;
     autoCompact: CompactThreshold;
     setAutoCompact: (threshold: CompactThreshold) => void;
     imagePreview: string | null;
@@ -26,6 +30,7 @@ type UIState = {
 const SIDEBAR_STORAGE_KEY = 'sidebarVisible';
 const THEME_STORAGE_KEY = 'theme';
 const TOOL_DISPLAY_KEY = 'toolDisplay';
+const SINGLE_WORK_BLOCK_KEY = 'singleWorkBlock';
 const AUTO_COMPACT_KEY = 'omp:autoCompact';
 
 function loadAutoCompact() {
@@ -40,6 +45,11 @@ function loadToolDisplay(): ToolDisplay {
     } catch {
         return 'compact';
     }
+}
+
+function loadSingleWorkBlock() {
+    try { return localStorage.getItem(SINGLE_WORK_BLOCK_KEY) === 'true'; }
+    catch { return false; }
 }
 
 // Helper function to detect system theme
@@ -140,6 +150,14 @@ export const useUIStore = create<UIState>((set, get) => ({
             console.warn('Failed to save tool display:', error);
         }
     },
+    singleWorkBlock: loadSingleWorkBlock(),
+    setSingleWorkBlock: enabled => {
+        set({ singleWorkBlock: enabled });
+        try { localStorage.setItem(SINGLE_WORK_BLOCK_KEY, String(enabled)); }
+        catch (error) { console.warn('Failed to save single work block:', error); }
+    },
+    openWorkBlock: null,
+    setOpenWorkBlock: openWorkBlock => set({ openWorkBlock }),
     imagePreview: null,
 
     toggleSidebar: () => {

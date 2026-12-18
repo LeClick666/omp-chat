@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './Dropdown.module.scss';
 import { IconChevronRight } from '@/shared/icons/IconChevronRight';
@@ -19,7 +19,6 @@ export interface DropdownItem {
 
 export interface DropdownProps {
   items: DropdownItem[];
-  selection?: { label: string; value: string };
   trigger: (props: { 
     isOpen: boolean; 
     toggle: () => void;
@@ -30,7 +29,6 @@ export interface DropdownProps {
 
 interface MenuProps {
   items: DropdownItem[];
-  selection?: DropdownProps['selection'];
   anchorEl: HTMLElement;
   placement: string;
   level: number;
@@ -202,7 +200,6 @@ const sortItemsByDisabled = (items: DropdownItem[]): DropdownItem[] => {
 // ========== Components ==========
 const Menu: React.FC<MenuProps> = ({
   items,
-  selection,
   anchorEl,
   placement,
   level,
@@ -216,7 +213,6 @@ const Menu: React.FC<MenuProps> = ({
   toggleSubmenu
 }) => {
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
-  const menuRef = useRef<HTMLUListElement>(null);
   const itemRefs = useRef<Record<string, HTMLLIElement | null>>({});
 
   // Calculate position
@@ -240,39 +236,6 @@ const Menu: React.FC<MenuProps> = ({
 
   const sortedItems = useMemo(() => sortItemsByDisabled(items), [items]);
 
-  const ready = position !== null;
-  useLayoutEffect(() => {
-    if (!selection || !ready || !isVisible) return;
-    const initial = itemRefs.current[selection.value] ?? menuRef.current?.querySelector<HTMLElement>('[role="option"]');
-    initial?.focus({ preventScroll: true });
-    initial?.scrollIntoView({ block: 'nearest' });
-  }, [ready, isVisible, selection?.value]);
-
-  const onOptionKeyDown = (event: React.KeyboardEvent<HTMLLIElement>) => {
-    const row = event.currentTarget;
-    const menu = menuRef.current!;
-    let next: Element | null;
-    switch (event.key) {
-      case 'ArrowDown': next = row.nextElementSibling ?? menu.firstElementChild; break;
-      case 'ArrowUp': next = row.previousElementSibling ?? menu.lastElementChild; break;
-      case 'Home': next = menu.firstElementChild; break;
-      case 'End': next = menu.lastElementChild; break;
-      case 'Enter':
-      case ' ':
-        event.preventDefault();
-        row.click();
-        return;
-      case 'Tab':
-      case 'Escape':
-        onClose();
-        anchorEl.focus();
-        return;
-      default: return;
-    }
-    event.preventDefault();
-    if (next instanceof HTMLElement) next.focus();
-  };
-
   const handleItemClick = (item: DropdownItem, itemKey: string) => {
     if (item.disabled) return;
 
@@ -280,7 +243,6 @@ const Menu: React.FC<MenuProps> = ({
     const isSubmenuLocked = areAllSubmenuItemsLocked(item.submenu);
     
     if (isSubmenuLocked || !hasSubmenu) {
-      if (selection) anchorEl.focus({ preventScroll: true });
       item.onSelect?.();
       onClose();
       return;
@@ -321,10 +283,7 @@ const Menu: React.FC<MenuProps> = ({
       }}
     >
       <ul
-        ref={menuRef}
         className={`${styles.menu} ${isVisible ? styles.show : styles.hide}`}
-        role={selection ? 'listbox' : undefined}
-        aria-label={selection?.label}
         aria-hidden={!isVisible}
         style={isTopRoot ? {
           maxHeight: `min(70dvh, 500px, ${position.top - 12}px)`,
@@ -351,10 +310,6 @@ const Menu: React.FC<MenuProps> = ({
             <li
               key={item.id}
               ref={el => { itemRefs.current[item.id] = el; }}
-              role={selection ? 'option' : undefined}
-              aria-selected={selection ? selection.value === item.id : undefined}
-              tabIndex={selection ? -1 : undefined}
-              onKeyDown={selection ? onOptionKeyDown : undefined}
               className={`${styles.item} ${isDisabled ? styles.disabled : ''}`}
               onMouseEnter={() => handleMouseEnter(itemPath)}
               onClick={() => handleItemClick(item, itemKey)}
@@ -462,7 +417,6 @@ const SubmenuPortal: React.FC<SubmenuPortalProps> = ({
 
 export const Dropdown: React.FC<DropdownProps> = ({
   items,
-  selection,
   trigger,
   placement = 'bottom-left'
 }) => {
@@ -541,7 +495,6 @@ export const Dropdown: React.FC<DropdownProps> = ({
         <Menu
           items={items}
           anchorEl={triggerRef.current}
-          selection={selection}
           placement={placement}
           level={0}
           path={[]}

@@ -25,13 +25,13 @@ function localRequest(req: IncomingMessage) {
     && (origin ? origin === `http://${authority}` : req.method === 'GET');
 }
 
-function serveConfig({ middlewares }: { middlewares: Connect.Server }) {
+function serveConfig({ middlewares }: { middlewares: Connect.Server }, development: boolean) {
   const workspace = resolve(process.env.OMP_UI_WORKSPACE || fileURLToPath(new URL('.', import.meta.url)));
   const repository = process.env.OMP_UI_REPOSITORY ?? ompRepository;
   const base = process.env.OMP_UI_INSTALL_DIR;
   const update = updateHandler(repository, version, base);
   const config = JSON.stringify({
-    app: 'omp-chat', workspace, ompUrl: backend, version, updates: !!repository, managed: !!base,
+    app: 'omp-chat', workspace, ompUrl: backend, version, updates: !!repository, managed: !!base, development,
   });
   middlewares.use((req, res, next) => {
     if (req.url !== '/omp-config.json' && req.url !== '/omp-update') return next();
@@ -110,7 +110,11 @@ const server: ServerOptions = {
 export default defineConfig({
   plugins: [
     preact(),
-    { name: 'local-omp-config', configureServer: serveConfig, configurePreviewServer: serveConfig },
+    {
+      name: 'local-omp-config',
+      configureServer(server) { serveConfig(server, true); },
+      configurePreviewServer(server) { serveConfig(server, false); },
+    },
   ],
   envDir: false,
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },

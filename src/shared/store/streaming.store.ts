@@ -1,11 +1,21 @@
 import type { Block, OmpMessage, RunningTool, Snapshot, ToolOutput, Update } from '@/shared/services/omp';
 
 export type Attachment = { id: string; url: string };
+export type MessageStats = {
+    tokens?: number;
+    duration?: number;
+    timestamp?: number;
+};
+export type TurnStats = {
+    promptTimestamp?: number;
+    tokens: number;
+};
 export type ChatMessage = {
     id: string;
     role: 'user' | 'assistant';
     message: string;
     attachments: Attachment[];
+    stats?: MessageStats;
 };
 export type ToolStep = RunningTool & {
     kind: 'tool';
@@ -18,7 +28,15 @@ export type WorkGroup = { role: 'work'; id: string; steps: WorkStep[] };
 export type Entry = ChatMessage | WorkGroup;
 export type LiveReply = { message: ChatMessage | null; steps: WorkStep[]; startedAt: number };
 
-export function toChatMessage(id: string, source: OmpMessage): ChatMessage | null {
+function statsFor(source: OmpMessage): MessageStats | undefined {
+    if (source.role !== 'assistant') return undefined;
+    const duration = source.duration ?? (source.timestamp != null && source.completedAt != null
+        ? source.completedAt - source.timestamp : undefined);
+    const stats = { tokens: source.usage?.output, duration, timestamp: source.completedAt ?? source.timestamp };
+    return stats.tokens != null || stats.duration != null || stats.timestamp != null ? stats : undefined;
+}
+
+export function toChatMessage(id: string, source: OmpMessage, override?: MessageStats | null): ChatMessage | null {
     const { role, content } = source;
     if (role !== 'user' && role !== 'assistant') return null;
     let message = typeof content === 'string' ? content : '';
@@ -33,7 +51,8 @@ export function toChatMessage(id: string, source: OmpMessage): ChatMessage | nul
     }
     if (source.errorMessage) message += `\n\n${source.errorMessage}`;
     if (!message.trim() && !attachments.length) return null;
-    return { id, role, message, attachments };
+    const stats = override === undefined ? statsFor(source) : override ?? undefined;
+    return { id, role, message, attachments, stats };
 }
 
 function workStep(block: Block, streaming: boolean): WorkStep | undefined {
@@ -53,10 +72,30 @@ function workStep(block: Block, streaming: boolean): WorkStep | undefined {
     }
 }
 
+function turnStatsFor(source: OmpMessage, turn: TurnStats): MessageStats | null | undefined {
+    if (source.role !== 'assistant') return undefined;
+    const hasToolCall = Array.isArray(source.content) && source.content.some(block => block?.type === 'toolCall');
+    if (hasToolCall) return null;
+    const duration = turn.promptTimestamp != null && source.completedAt != null
+        ? Math.max(0, source.completedAt - turn.promptTimestamp)
+        : source.duration ?? (source.timestamp != null && source.completedAt != null
+            ? source.completedAt - source.timestamp : undefined);
+    const stats = {
+        tokens: turn.tokens > 0 ? turn.tokens : source.usage?.output,
+        duration,
+        timestamp: source.completedAt ?? source.timestamp,
+    };
+    return stats.tokens != null || stats.duration != null || stats.timestamp != null ? stats : undefined;
+}
+
 // Coalesce uninterrupted work into one disclosure. Result order need not match
 // call order, and a call and its result can straddle two cursor pages.
-export function appendHistory(previous: Entry[], { context, mode }: Snapshot): Entry[] {
+export function appendHistory(previous: Entry[], { context, mode }: Snapshot, turn: TurnStats = { tokens: 0 }): Entry[] {
     if (mode === 'append' && !context.messages.length) return previous;
+    if (mode === 'replace') {
+        turn.promptTimestamp = undefined;
+        turn.tokens = 0;
+    }
     const items = mode === 'replace' ? [] : previous.slice();
     let current: WorkGroup | undefined;
     function stepsFor(id: string) {
@@ -75,6 +114,12 @@ export function appendHistory(previous: Entry[], { context, mode }: Snapshot): E
     }
     for (const [i, source] of context.messages.entries()) {
         const id = context.entryIds[i];
+        if (source.role === 'user') {
+            turn.promptTimestamp = source.timestamp;
+            turn.tokens = 0;
+        } else if (source.role === 'assistant') {
+            turn.tokens += source.usage?.output ?? 0;
+        }
         if (source.role === 'toolResult' && source.toolCallId) {
             const steps = stepsFor(id);
             const index = steps.findLastIndex(s => s.kind === 'tool' && s.toolCallId === source.toolCallId);
@@ -87,7 +132,7 @@ export function appendHistory(previous: Entry[], { context, mode }: Snapshot): E
             else steps.push(result);
             continue;
         }
-        const message = toChatMessage(id, source);
+        const message = toChatMessage(id, source, turnStatsFor(source, turn));
         const blocks = source.role === 'assistant' && Array.isArray(source.content) ? source.content : [];
         let printed = false;
         for (const block of blocks) {
