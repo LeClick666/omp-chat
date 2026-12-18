@@ -10,8 +10,11 @@ export function compactThreshold(value: string | null): CompactThreshold {
 
 // Only a live, idle agent can be compacted. Never use the rounded ring value
 // or the last saved turn's token estimate: both can be stale after a compact.
-export function shouldCompact(state: AgentState | undefined, threshold: CompactThreshold) {
-    if (!state?.contextUsage || !canStartPrompt(state)) return false;
+export function shouldCompact(state: AgentState | undefined, threshold: CompactThreshold, allowQueued = false) {
+    if (!state?.contextUsage) return false;
+    if (allowQueued
+        ? state.isStreaming || state.isPromptRunning || state.isCompacting || state.isBashRunning
+        : !canStartPrompt(state)) return false;
     const { tokens, contextWindow, percent } = state.contextUsage;
     if (tokens != null && contextWindow) return tokens * 100 >= contextWindow * threshold;
     return percent != null && percent >= threshold;

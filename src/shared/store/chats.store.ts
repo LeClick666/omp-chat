@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { errorText, request, workspace, type Session, type RunningSession } from '@/shared/services/omp';
+import { activeSessionIds } from '@/shared/utils/chatActivity';
 
 export type ChatListItem = {
     id: string;
@@ -52,7 +53,7 @@ export function workspaceFolders(chats: ChatListItem[], projects: Project[] | nu
 }
 
 function buildList({ sessions, runningSessionIds, runningSessions, pinnedSessionIds }: SessionList) {
-    const running = new Set(runningSessionIds);
+    const running = activeSessionIds({ runningSessionIds, runningSessions });
     const pins = new Map(pinnedSessionIds?.map((id, index) => [id, index]));
     const chats: ChatListItem[] = [];
     const indexed = new Set<string>();

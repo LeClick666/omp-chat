@@ -1,6 +1,6 @@
 {
   "name": "omp-web",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Local desktop chat for OMP Web with live tasks, interactive questions and a prompt queue.",
   "license": "MIT",
   "repository": {
@@ -21,6 +21,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@lottiefiles/dotlottie-web": "0.84.0",
     "emoji-datasource-apple": "16.0.0",
     "fflate": "0.8.4",
     "gpt-tokenizer": "4.1.2",

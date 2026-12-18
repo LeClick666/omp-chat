@@ -32,6 +32,21 @@ test('an active queue edit blocks delivery of a stale first prompt', async () =>
     expect(result).toBeUndefined();
     expect(commands).toEqual([]);
 });
+test('prepares context before sending the first queued prompt', async () => {
+    const events: string[] = [];
+    const result = await deliverNext({ ...staged, items: [{ message: 'first' }] }, idle,
+        async command => { events.push(command.type); }, async () => { events.push('checkpoint'); },
+        null, async () => { events.push('prepare'); return true; });
+    expect(result).toBeNull();
+    expect(events).toEqual(['prepare', 'set_model', 'set_thinking_level', 'checkpoint', 'prompt']);
+});
+test('waits for compaction before sending a queued prompt', async () => {
+    const commands: string[] = [];
+    const result = await deliverNext(staged, idle, async command => { commands.push(command.type); },
+        async () => { commands.push('checkpoint'); }, null, async () => false);
+    expect(result).toBeUndefined();
+    expect(commands).toEqual([]);
+});
 
 test('no model or effort command during tool gaps, streaming, compaction, shell execution, steer or native queue drain', async () => {
     const commands: string[] = [];
@@ -47,22 +62,19 @@ test('no model or effort command during tool gaps, streaming, compaction, shell 
     expect(commands).toEqual([]);
 });
 
-test('queued photo uses the new model and effort, then hands back the tail in the original order', async () => {
+test('queued photo uses the new model and effort, then holds the tail for the next turn', async () => {
     const photo = { type: 'image' as const, data: 'YWJj', mimeType: 'image/png' };
     const requests: unknown[] = [];
     const result = await deliverNext({ ...staged, items: [{ message: '', images: [photo] }, ...staged.items] }, idle,
         async command => { requests.push(command); }, async index => { requests.push(index); });
-    expect(result).toBeNull();
+    expect(result).toEqual({ items: [{ message: 'A' }, { message: 'B' }] });
     expect(requests).toEqual([
         { type: 'set_model', ...target }, { type: 'set_thinking_level', level: 'high' },
-        { type: 'set_follow_up_mode', mode: 'one-at-a-time' },
         0, { type: 'prompt', message: '', images: [photo] },
-        1, { type: 'follow_up', message: 'A', images: undefined },
-        2, { type: 'follow_up', message: 'B', images: undefined },
     ]);
 });
 
-test('an unavailable selection never sends a prompt under old settings; a partial delivery keeps only the missing tail', async () => {
+test('an unavailable selection never sends a prompt under old settings; a failed first prompt keeps the whole queue', async () => {
     const delivered: string[] = [];
     const mark = async (index: number) => { delivered.push(`submit:${index}`); };
     const refused = await deliverNext(staged, idle, async command => {
@@ -71,10 +83,10 @@ test('an unavailable selection never sends a prompt under old settings; a partia
     }, mark);
     expect(refused).toEqual({ ...staged, error: 'incompatible' });
     expect(delivered).toEqual(['set_model']);
-    const remaining = await deliverNext(staged, idle, async command => {
-        if (command.type === 'follow_up') throw new Error('offline');
-        if (command.type === 'prompt') delivered.push(String(command.message));
+    const failed = await deliverNext(staged, idle, async command => {
+        if (command.type === 'prompt') throw new Error('offline');
+        delivered.push(command.type);
     }, mark);
-    expect(remaining).toEqual({ items: [{ message: 'B' }], error: 'offline' });
-    expect(delivered).toEqual(['set_model', 'submit:0', 'A', 'submit:1']);
+    expect(failed).toEqual({ ...staged, error: 'offline' });
+    expect(delivered).toEqual(['set_model', 'submit:0', 'set_model', 'submit:0']);
 });

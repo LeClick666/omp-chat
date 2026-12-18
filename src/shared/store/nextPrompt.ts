@@ -30,6 +30,7 @@ export function canStartPrompt(state?: AgentState) {
 }
 
 type Send = (command: { type: string; [key: string]: unknown }) => Promise<unknown>;
+type Prepare = () => Promise<boolean>;
 
 export async function applyChoice(choice: PromptChoice, send: Send) {
     // OMP Web does not forward thinkingLevel on set_model. Changing the model
@@ -38,30 +39,24 @@ export async function applyChoice(choice: PromptChoice, send: Send) {
     if (choice.thinkingLevel) await send({ type: 'set_thinking_level', level: choice.thinkingLevel });
 }
 
-// The first message starts a new turn. Hand the rest back to OMP's native
-// one-at-a-time queue. Never replay a message on an ambiguous disconnect.
+// The first message starts a new turn. Keep the remaining items behind the
+// local cursor so compaction and edits can run before the next turn.
 export async function deliverNext(
     next: NextPrompt, state: AgentState | undefined, send: Send, checkpoint: (index: number) => Promise<void>,
-    edit?: QueueEdit | null,
+    edit?: QueueEdit | null, prepare?: Prepare,
 ): Promise<NextPrompt | null | undefined> {
     // An open editor owns the first queued prompt. Do not start a stale
     // snapshot while the user is replacing that prompt.
     if (edit || !next.items.length || next.error || !canStartPrompt(state)) return;
-    let sent = 0;
     try {
+        if (prepare && !await prepare()) return;
         await applyChoice(next, send);
-        if (next.items.length > 1 && state?.followUpMode !== 'one-at-a-time') {
-            await send({ type: 'set_follow_up_mode', mode: 'one-at-a-time' });
-        }
-        for (const item of next.items) {
-            if (item.imagesDropped) throw new Error('Прикрепите изображение заново через редактор очереди.');
-            await checkpoint(sent);
-            await send({ type: sent ? 'follow_up' : 'prompt', message: item.message, images: item.images });
-            sent++;
-        }
-        return null;
+        const item = next.items[0];
+        if (item.imagesDropped) throw new Error('Прикрепите изображение заново через редактор.');
+        await checkpoint(0);
+        await send({ type: 'prompt', message: item.message, images: item.images });
+        return next.items.length > 1 ? { items: next.items.slice(1) } : null;
     } catch (error) {
-        const remaining = sent ? { items: next.items.slice(sent) } : next;
-        return { ...remaining, error: error instanceof Error ? error.message : String(error) };
+        return { ...next, error: error instanceof Error ? error.message : String(error) };
     }
 }

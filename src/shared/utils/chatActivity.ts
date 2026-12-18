@@ -5,6 +5,15 @@ export function activityState(response: AgentState | { state?: AgentState }): Ag
     return 'isStreaming' in response ? response : undefined;
 }
 
+export function activeSessionIds(source: {
+    runningSessionIds?: readonly string[];
+    runningSessions?: ReadonlyArray<{ id: string }>;
+}) {
+    const ids = new Set(source.runningSessionIds ?? []);
+    for (const session of source.runningSessions ?? []) ids.add(session.id);
+    return ids;
+}
+
 export function shouldKeepActivityWatcher(id: string, loaded: ReadonlySet<string>, running: ReadonlySet<string>, checking: boolean) {
     return loaded.has(id) || running.has(id) || checking;
 }

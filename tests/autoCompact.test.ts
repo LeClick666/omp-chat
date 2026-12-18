@@ -39,3 +39,8 @@ test('never interrupt an active turn, native compaction or a queued prompt', () 
         { queuedMessages: { followUp: [], steering: ['clarify'] } },
     ]) expect(shouldCompact({ ...idle, ...busy }, 50)).toBe(false);
 });
+test('can compact before a locally held prompt while still refusing a native queued turn', () => {
+    const queued = { ...idle, queuedMessages: { followUp: ['next'], steering: [] } };
+    expect(shouldCompact(queued, 50)).toBe(false);
+    expect(shouldCompact(queued, 50, true)).toBe(true);
+});

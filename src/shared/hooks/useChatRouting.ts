@@ -2,6 +2,7 @@ import { useEffect } from 'preact/hooks';
 import { useChatStore } from '../store/chat.store';
 import { useChatsStore } from '../store/chats.store';
 import { subscribeEvents } from './useAskSSE';
+import { activeSessionIds } from '@/shared/utils/chatActivity';
 
 // Resolve a deep link before the first render, not after painting the new-chat screen.
 export function syncChatFromUrl() {
@@ -32,9 +33,10 @@ export function useChatRouting() {
         const disconnect = subscribeEvents({ kind: 'running' }, event => {
             if (event.type !== 'running' && event.type !== 'sessions-changed') return;
             const chats = useChatsStore.getState();
-            const ids = event.runningSessionIds && new Set(event.runningSessionIds);
+            const hasRunningData = event.runningSessionIds !== undefined || event.runningSessions !== undefined;
+            const ids = hasRunningData ? activeSessionIds(event) : undefined;
             const changed = ids && (chats.chats.some(chat => ids.has(chat.id) !== chat.loaded) ||
-                event.runningSessions?.some(session => !chats.chats.some(chat => chat.id === session.id)));
+                [...ids].some(id => !chats.chats.some(chat => chat.id === id)));
             if (!timer && (event.type === 'sessions-changed' || event.refreshSessionList || changed || chats.error)) {
                 timer = window.setTimeout(() => {
                     timer = 0;

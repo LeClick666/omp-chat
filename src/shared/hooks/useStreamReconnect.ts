@@ -191,19 +191,20 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
         return lockQueue(id, async () => {
             const saved = storageAvailable || next ? await savedQueue(id) : null;
             if (saved?.edit) throw new Error(queueChanged);
-            const staged = saved?.next;
+            // Keep queued turns in our durable queue so context compaction can
+            // run between the current answer and the next prompt. OMP's native
+            // follow-up queue would start too early for that decision.
+            const staged = saved?.next ?? (followUp || queue.length ? { items: [] } : null);
             const item = { message, images: images.length ? images : undefined };
             if (staged) {
-                if (followUp || staged.items.length || !canStartPrompt(await readAgent(id))) {
+                const state = followUp || staged.items.length || queue.length ? await readAgent(id) : undefined;
+                if (followUp || staged.items.length || queue.length || !canStartPrompt(state)) {
                     staged.items.push(item);
                     await saveQueue(id, { next: staged });
                     queueUpdated(id, staged);
                     return false;
                 }
                 await applyChoice(staged, body => agent(id, body));
-            } else if (followUp || queue.length) {
-                await enqueue(message, images);
-                return false;
             }
             await agent(id, { type: 'prompt', ...item });
             if (staged) {

@@ -3,8 +3,8 @@ import { request, type AgentState, type OmpMessage, type Update } from '@/shared
 import { useChatStore } from '@/shared/store/chat.store';
 import { useChatsStore } from '@/shared/store/chats.store';
 import { bindCompletionSignals, reportCompletion } from '@/shared/store/completion.store';
-import { bindDeferredQueues } from '@/shared/store/deferredQueue';
-import { activityState, shouldKeepActivityWatcher } from '@/shared/utils/chatActivity';
+import { bindDeferredQueues, observeQueue } from '@/shared/store/deferredQueue';
+import { activeSessionIds, activityState, shouldKeepActivityWatcher } from '@/shared/utils/chatActivity';
 import { subscribeEvents } from './useAskSSE';
 
 type Reply = OmpMessage & { stopReason?: string; aborted?: boolean };
@@ -182,12 +182,24 @@ export function useChatCompletions() {
         const unbindQueues = bindDeferredQueues();
         const watchers = new Map<string, () => void>();
         const running = new Set<string>();
+        const serverRunning = new Set<string>();
+        const queued = new Set<string>();
         const checks = new Map<string, AbortSignal>();
+        function emit() {
+            setBusy(new Set([...running, ...serverRunning]));
+        }
         function publish(id: string, value: boolean) {
-            if (running.has(id) === value) return;
+            // A per-session terminal event is stronger than an older global
+            // running snapshot; otherwise a stale snapshot can leave a spinner
+            // visible forever after the answer has finished.
+            if (!value) serverRunning.delete(id);
+            if (running.has(id) === value) {
+                emit();
+                return;
+            }
             if (value) running.add(id);
             else running.delete(id);
-            setBusy(new Set(running));
+            emit();
         }
         function ensure(id: string) {
             if (watchers.has(id)) return;
@@ -207,16 +219,30 @@ export function useChatCompletions() {
             const loaded = new Set<string>();
             for (const chat of useChatsStore.getState().chats) if (chat.loaded) loaded.add(chat.id);
             if (chatId && (active || pending)) loaded.add(chatId);
+            const keepBusy = new Set([...running, ...serverRunning, ...queued]);
             for (const [id, stop] of watchers) {
                 // A sessions refresh can briefly omit a still-running background
                 // chat. Keep its watcher until its lifecycle reports idle.
-                if (shouldKeepActivityWatcher(id, loaded, running, checks.has(id))) continue;
+                if (shouldKeepActivityWatcher(id, loaded, keepBusy, checks.has(id))) continue;
                 stop();
                 watchers.delete(id);
                 publish(id, false);
             }
-            for (const id of loaded) ensure(id);
+            for (const id of new Set([...loaded, ...serverRunning, ...queued])) ensure(id);
+            emit();
         }
+        const unbindRunning = subscribeEvents({ kind: 'running' }, event => {
+            if (event.type !== 'running' && event.type !== 'sessions-changed') return;
+            if (event.runningSessionIds === undefined && event.runningSessions === undefined) return;
+            serverRunning.clear();
+            for (const id of activeSessionIds(event)) serverRunning.add(id);
+            reconcile();
+        }, error => console.warn('OMP: список работающих чатов недоступен', error));
+        const unbindQueue = observeQueue(({ id, waiting }) => {
+            if (waiting) queued.add(id);
+            else queued.delete(id);
+            reconcile();
+        });
         reconcile();
         const list = useChatsStore.subscribe((state, old) => {
             if (state.chats !== old.chats) reconcile();
@@ -226,11 +252,14 @@ export function useChatCompletions() {
         const active = useChatStore.subscribe(({ chatId, pending, running }, old) => {
             if (chatId && (pending || running) && (chatId !== old.chatId || pending !== old.pending || running !== old.running)) {
                 ensure(chatId);
+                emit();
             }
         });
         return () => {
             active();
             list();
+            unbindRunning();
+            unbindQueue();
             unbind();
             unbindQueues();
             checks.clear();

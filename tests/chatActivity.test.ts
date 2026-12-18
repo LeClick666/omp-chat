@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { AgentState } from '../src/shared/services/omp';
-import { activityState, isChatWorking, shouldKeepActivityWatcher } from '../src/shared/utils/chatActivity';
+import { activeSessionIds, activityState, isChatWorking, shouldKeepActivityWatcher } from '../src/shared/utils/chatActivity';
 const active: AgentState = {
     isStreaming: true, isPromptRunning: true, isCompacting: false, isBashRunning: false,
 };
@@ -8,6 +8,12 @@ const active: AgentState = {
 test('normalizes both agent snapshot response shapes', () => {
     expect(activityState(active)).toBe(active);
     expect(activityState({ state: active })).toBe(active);
+});
+test('merges running session ids and running session records', () => {
+    expect([...activeSessionIds({
+        runningSessionIds: ['chat-1'],
+        runningSessions: [{ id: 'chat-2' }, { id: 'chat-1' }],
+    })]).toEqual(['chat-1', 'chat-2']);
 });
 
 test('keeps a busy background watcher when a sessions refresh omits its chat', () => {
