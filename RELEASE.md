@@ -1,8 +1,8 @@
-# Что нового в OMP Chat 0.1.9
+# Что нового в OMP Chat 0.1.10
 
-**[Открыть демо](https://leclick666.github.io/omp-chat/)** · **[Скачать для Windows, macOS и Linux](https://github.com/LeClick666/omp-chat/releases/download/v0.1.9/omp-web-source.zip)** · [Инструкция](https://github.com/LeClick666/omp-chat/blob/v0.1.9/README.md#установка)
+**[Открыть демо](https://leclick666.github.io/omp-chat/)** · **[Скачать для Windows, macOS и Linux](https://github.com/LeClick666/omp-chat/releases/download/v0.1.10/omp-web-source.zip)** · [Инструкция](https://github.com/LeClick666/omp-chat/blob/v0.1.10/README.md#установка)
 
-**Уже пользуетесь OMP Chat?** Нажмите **Обновить v0.1.9** над лимитами аккаунтов, дождитесь окончания работы в чатах и выберите **Установить и перезапустить**. Повторно настраивать провайдера не нужно.
+**Уже пользуетесь OMP Chat?** Нажмите **Обновить v0.1.10** над лимитами аккаунтов, дождитесь окончания работы в чатах и выберите **Установить и перезапустить**. Повторно настраивать провайдера не нужно.
 
 ![OMP Chat: три обложки из серии «Горизонты»](assets/cover.webp)
 
@@ -26,6 +26,14 @@
 
 История загружается в фоне целиком, пока интерфейс показывает skeleton. Сообщения, лимиты и задачи появляются одним обновлением сразу у последнего сообщения, без видимого прохода от начала чата к концу. Автоскролл выполняется до первого кадра, а ручная прокрутка не перехватывается.
 
+## Быстрое удаление чатов
+
+Удалённый чат сразу исчезает из Leftbar и не блокирует работу в текущем чате. Удаление на сервере продолжается в фоне; при ошибке строка восстанавливается с уведомлением.
+
+## Bubble в многооконном режиме
+
+Поле ввода в multi-window получает одинаковые боковые и нижний отступы внутри панели, не прилипает к границам и сохраняет прежний вид в обычном режиме.
+
 ## Остальное
 
 Сохранились рабочие папки, архив, закрепление, задачи, Ask, субагенты, вложения, автокомпакт, выбор модели и уровня рассуждений, скорость токенов, браузерные уведомления только от OMP Chat и статическое демо без сетевого доступа к моделям.
@@ -34,7 +42,7 @@
 
 ## Первая установка
 
-Скачайте [omp-web-source.zip](https://github.com/LeClick666/omp-chat/releases/download/v0.1.9/omp-web-source.zip), [сверьте SHA-256](https://github.com/LeClick666/omp-chat/releases/download/v0.1.9/omp-web-source.zip.sha256) и полностью распакуйте папку `omp-web`.
+Скачайте [omp-web-source.zip](https://github.com/LeClick666/omp-chat/releases/download/v0.1.10/omp-web-source.zip), [сверьте SHA-256](https://github.com/LeClick666/omp-chat/releases/download/v0.1.10/omp-web-source.zip.sha256) и полностью распакуйте папку `omp-web`.
 
 | Windows x64 | macOS Intel / Apple Silicon | Linux x64 / arm64 с glibc |
 | --- | --- | --- |
@@ -42,4 +50,4 @@
 
 Установщик создаст ярлык **OMP Chat** и откроет [локальный интерфейс](http://127.0.0.1:30178/). Если OMP Web уже работает на порту 30177, приложение подключится к нему. Иначе лаунчер запустит или загрузит совместимую версию. Для настоящего диалога настройте провайдера в **Настройки → OMP Web** и выберите рабочую папку. Не открывайте локальные порты в интернет.
 
-[Подключение и примеры](https://github.com/LeClick666/omp-chat/blob/v0.1.9/README.md#первый-диалог) · [Код под MIT](https://github.com/LeClick666/omp-chat/blob/v0.1.9/LICENSE) · [Сторонние материалы](https://github.com/LeClick666/omp-chat/blob/v0.1.9/THIRD_PARTY_NOTICES.md) · [Сообщить об ошибке](https://github.com/LeClick666/omp-chat/issues)
+[Подключение и примеры](https://github.com/LeClick666/omp-chat/blob/v0.1.10/README.md#первый-диалог) · [Код под MIT](https://github.com/LeClick666/omp-chat/blob/v0.1.10/LICENSE) · [Сторонние материалы](https://github.com/LeClick666/omp-chat/blob/v0.1.10/THIRD_PARTY_NOTICES.md) · [Сообщить об ошибке](https://github.com/LeClick666/omp-chat/issues)
