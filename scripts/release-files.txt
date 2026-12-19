@@ -38,6 +38,8 @@ scripts/release-files.txt
 server/updates.ts
 src/index.tsx
 src/pages/Home/Home.module.scss
+src/pages/Home/_/components/ChatWorkspace/ChatWorkspace.module.scss
+src/pages/Home/_/components/ChatWorkspace/index.tsx
 src/pages/Home/_/components/LinearBlur/index.tsx
 src/pages/Home/_/components/WorkspacePicker/WorkspacePicker.module.scss
 src/pages/Home/_/components/WorkspacePicker/index.tsx
@@ -55,6 +57,8 @@ src/shared/components/Aside/index.tsx
 src/shared/components/BGEffect/BGEffect.module.scss
 src/shared/components/BGEffect/index.tsx
 src/shared/components/Chat/Chat.module.scss
+src/shared/components/ChatTitle/ChatTitle.module.scss
+src/shared/components/ChatTitle/index.tsx
 src/shared/components/Chat/_/components/Activity/Activity.module.scss
 src/shared/components/Chat/_/components/Activity/index.tsx
 src/shared/components/Chat/_/components/Message/Message.module.scss
@@ -153,6 +157,8 @@ src/shared/services/omp.ts
 src/shared/store/ask.store.ts
 src/shared/store/autoCompact.ts
 src/shared/store/chat.store.ts
+src/shared/store/chatContext.tsx
+src/shared/store/chatLayout.store.ts
 src/shared/store/chats.store.ts
 src/shared/store/completion.store.ts
 src/shared/store/deferredQueue.ts
