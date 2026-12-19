@@ -11,21 +11,18 @@ import styles from './ModalDeleteChat.module.scss';
 export function ModalDeleteChat({ chatTitle, chatId }: { chatTitle: string; chatId: string }) {
     const close = useModalStore(s => s.closeTop);
     const [pending, setPending] = useState(false);
-    const [error, setError] = useState('');
     const running = useChatStore(s => s.chatId === chatId && (s.pending || s.running));
-    const deleteChat = async () => {
+    const deleteChat = () => {
         if (pending || running) return;
         setPending(true);
-        try {
-            await request(`sessions/${encodeURIComponent(chatId)}`, 'DELETE');
-            discardDraft(chatId);
-            if (useChatStore.getState().chatId === chatId) navigateToChat(null);
-            void useChatsStore.getState().fetchChats();
-            close();
-        } catch (error) {
-            setError(errorText(error));
-            setPending(false);
-        }
+        const removed = useChatsStore.getState().removeChat(chatId);
+        discardDraft(chatId);
+        if (useChatStore.getState().chatId === chatId) navigateToChat(null);
+        close();
+        void request(`sessions/${encodeURIComponent(chatId)}`, 'DELETE').catch(error => {
+            if (removed) useChatsStore.getState().restoreChat(removed);
+            useChatsStore.setState({ error: `Не удалось удалить чат: ${errorText(error)}` });
+        });
     };
     return (
         <div className={styles.modalDeleteChat}>
@@ -34,7 +31,6 @@ export function ModalDeleteChat({ chatTitle, chatId }: { chatTitle: string; chat
                 <button onClick={close} aria-label="Закрыть"><IconClose /></button>
             </div>
             <p>Сессия «<b>{chatTitle}</b>» будет удалена и из OMP Web. Это действие нельзя отменить.</p>
-            {error && <p role="alert">{error}</p>}
             <div className={styles.buttonsContainer}>
                 <button onClick={close}>Отмена</button>
                 <button className={styles.primaryButton} onClick={deleteChat} disabled={pending || running}>Удалить чат</button>

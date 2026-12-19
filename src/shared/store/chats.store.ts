@@ -11,6 +11,7 @@ export type ChatListItem = {
     lastActivity: number | null;
     pinOrder?: number;
 };
+type RemovedChat = { chat: ChatListItem; index: number };
 export type Folder = { key: string; path: string; name: string };
 type Project = { path: string; alias?: string; hostId?: string; poolId?: string };
 type SessionList = {
@@ -30,6 +31,8 @@ type ChatsState = {
     setSearchQuery: (query: string) => void;
     setPinned: (id: string, pinned: boolean) => Promise<void>;
     createWorkspace: (cwd: string, name: string) => Promise<string>;
+    removeChat: (id: string) => RemovedChat | null;
+    restoreChat: (removed: RemovedChat) => void;
     fetchChats: () => Promise<void>;
 };
 
@@ -58,7 +61,7 @@ function buildList({ sessions, runningSessionIds, runningSessions, pinnedSession
     const chats: ChatListItem[] = [];
     const indexed = new Set<string>();
     function add(session: Session) {
-        if (!isLocal(session) || !session.cwd || indexed.has(session.id)) return;
+        if (!isLocal(session) || !session.cwd || indexed.has(session.id) || deletedChatIds.has(session.id)) return;
         indexed.add(session.id);
         const timestamp = session.lastMessageAt ?? session.modified ?? session.created;
         chats.push({
@@ -79,6 +82,8 @@ function buildList({ sessions, runningSessionIds, runningSessions, pinnedSession
 
 let fetching: Promise<void> | undefined;
 let fetchingProjects: Promise<void> | undefined;
+const deletedChatIds = new Set<string>();
+
 export const useChatsStore = create<ChatsState>((set, get) => ({
     chats: [],
     loading: true,
@@ -92,6 +97,24 @@ export const useChatsStore = create<ChatsState>((set, get) => ({
         // A refresh already in flight may have read the order before the PATCH.
         if (fetching) await fetching;
         await get().fetchChats();
+    },
+    removeChat(id) {
+        const current = get().chats;
+        const index = current.findIndex(chat => chat.id === id);
+        if (index < 0) return null;
+        const removed = { chat: current[index], index };
+        deletedChatIds.add(id);
+        set({ chats: current.filter(chat => chat.id !== id) });
+        return removed;
+    },
+    restoreChat(removed) {
+        deletedChatIds.delete(removed.chat.id);
+        set(state => {
+            if (state.chats.some(chat => chat.id === removed.chat.id)) return state;
+            const chats = state.chats.slice();
+            chats.splice(Math.min(removed.index, chats.length), 0, removed.chat);
+            return { chats };
+        });
     },
     async createWorkspace(cwd, name) {
         // POST checks the directory and restores hidden projects. OMP saves display names separately.
