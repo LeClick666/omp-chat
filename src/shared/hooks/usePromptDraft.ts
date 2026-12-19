@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from 'preact/hooks';
-import { useChatStore } from '@/shared/store/chat.store';
+import { useChatPanelStore } from '@/shared/store/chatContext';
 import type { QueueEdit } from '@/shared/store/queueEdit';
 import { editDraftKey } from '@/shared/store/queueStorage';
 import { discardQueue } from '@/shared/store/deferredQueue';
@@ -30,7 +30,7 @@ export function discardDraft(id: string) {
 }
 
 export function usePromptDraft(edit: QueueEdit | null) {
-    const id = useChatStore(s => s.chatId);
+    const id = useChatPanelStore(s => s.chatId);
     const key = edit && id ? editDraftKey(id) : draftKey(id);
     const initial = edit?.items[0].message ?? '';
     const [value, setValue] = useState(() => readDraft(key, initial));

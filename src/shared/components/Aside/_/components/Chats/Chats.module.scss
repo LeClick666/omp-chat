@@ -33,7 +33,9 @@
 }
 
 .chat {
+    cursor: default;
     display: flex;
+    transition: background-color .16s ease, box-shadow .16s ease, opacity .16s ease, transform .16s ease;
     align-items: center;
     border-radius: 14px;
     padding-right: 4px;
@@ -55,6 +57,13 @@
         @media (prefers-reduced-motion: no-preference) { transition: background-color .24s ease-out; }
     }
     &:hover, &:focus-within { background: var(--item-hover-color); }
+    &[data-dragging='true'] {
+        opacity: .58;
+        transform: scale(.985);
+        background: var(--item-active-color);
+        box-shadow: 0 0 0 1px var(--border-color-2), 0 8px 24px rgb(0 0 0 / 18%);
+        cursor: grabbing;
+    }
     &.active { background: var(--item-active-color); }
     button:focus-visible, a:focus-visible { outline: 1px solid var(--border-color-2); outline-offset: -2px; }
 
@@ -68,6 +77,8 @@
         padding: 0 10px 0 14px;
         border-radius: inherit;
         color: var(--text-color);
+        cursor: grab;
+        -webkit-user-drag: element;
     }
 
     .title {
@@ -76,18 +87,6 @@
         white-space: nowrap;
         text-overflow: ellipsis;
         line-height: 1.45;
-    }
-
-    .emoji {
-        display: inline-block;
-        overflow: hidden;
-        vertical-align: -4px;
-        width: 20px;
-        height: 20px;
-        margin-right: 2px;
-        font-size: 0;
-        background-image: url('emoji-datasource-apple/img/apple/sheets-256/32.png');
-        background-repeat: no-repeat;
     }
 
     time {
@@ -159,3 +158,23 @@
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }
+
+.dragPreview {
+    position: fixed;
+    top: -1000px;
+    left: -1000px;
+    z-index: 9999;
+    width: min(260px, 42vw);
+    padding: 11px 14px;
+    overflow: hidden;
+    border: 1px solid var(--border-color-2);
+    border-radius: 14px;
+    background: var(--modal-background-color);
+    box-shadow: 0 14px 34px rgb(0 0 0 / 28%);
+    color: var(--text-color);
+    font-size: 13px;
+    font-weight: 550;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}

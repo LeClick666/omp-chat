@@ -2,6 +2,7 @@ import type { RefObject } from 'preact';
 import { memo } from 'preact/compat';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { IconClose } from '@/shared/icons/IconClose';
+import { ModelSwitcher } from '@/shared/components/ModelSwitcher';
 import { IconImage } from '@/shared/icons/IconImage';
 import { usePromptDraft } from '@/shared/hooks/usePromptDraft';
 import { linksIn } from '@/shared/utils/links';
@@ -10,7 +11,7 @@ import { IconArrowUp } from '@/shared/icons/IconArrowUp';
 import { IconPaperclip } from '@/shared/icons/chat/IconPaperclip';
 import { IconSend } from '@/shared/icons/chat/IconSend';
 import { IconStop } from '@/shared/icons/IconStop';
-import { useChatStore } from '@/shared/store/chat.store';
+import { useChatPanelStore, useChatPanelStoreApi } from '@/shared/store/chatContext';
 import { insertionIndex } from '@/shared/store/queueEdit';
 import { imageTypes, useAttachedFiles } from './_/hooks/useAttachedFiles';
 import { useMessageSubmit } from './_/hooks/useMessageSubmit';
@@ -29,15 +30,15 @@ function Pencil() {
 }
 
 const PromptQueue = memo(function PromptQueue({ pending }: { pending: boolean }) {
-    const queue = useChatStore(s => s.queue);
-    const edit = useChatStore(s => s.queueEdit);
-    const start = useChatStore(s => s.editQueued);
-    const cancel = useChatStore(s => s.cancelEdit);
-    const steer = useChatStore(s => s.steerQueued);
-    const remove = useChatStore(s => s.removeQueued);
-    const retry = useChatStore(s => s.retryQueue);
-    const error = useChatStore(s => s.next?.error);
-    const deferred = useChatStore(s => !!s.next?.model || !!s.next?.thinkingLevel);
+    const queue = useChatPanelStore(s => s.queue);
+    const edit = useChatPanelStore(s => s.queueEdit);
+    const start = useChatPanelStore(s => s.editQueued);
+    const cancel = useChatPanelStore(s => s.cancelEdit);
+    const steer = useChatPanelStore(s => s.steerQueued);
+    const remove = useChatPanelStore(s => s.removeQueued);
+    const retry = useChatPanelStore(s => s.retryQueue);
+    const error = useChatPanelStore(s => s.next?.error);
+    const deferred = useChatPanelStore(s => !!s.next?.model || !!s.next?.thinkingLevel);
     const current = edit ? insertionIndex(edit.before, queue) : -1;
     const rows = edit ? queue.toSpliced(current, 0, ...edit.items.map(item => item.message)) : queue;
     if (!rows.length) return null;
@@ -73,10 +74,11 @@ const PromptQueue = memo(function PromptQueue({ pending }: { pending: boolean })
 });
 
 const GenerationSpeed = memo(function GenerationSpeed() {
-    const saved = useChatStore(s => s.generation);
-    const reply = useChatStore(s => s.running && !s.compacting && !s.connectionError && !s.error && s.partial?.message?.message
+    const saved = useChatPanelStore(s => s.generation);
+    const reply = useChatPanelStore(s => s.running && !s.compacting && !s.connectionError && !s.error && s.partial?.message?.message
         ? s.partial.message.id : null);
     const [live, setLive] = useState<Generation | null>(null);
+    const store = useChatPanelStoreApi();
 
     useLayoutEffect(() => {
         if (!reply) return;
@@ -90,7 +92,7 @@ const GenerationSpeed = memo(function GenerationSpeed() {
             const counter = createIncrementalCounter({ disallowedSpecial: new Set<string>() });
             let previous = '';
             timer = window.setInterval(() => {
-                const partial = useChatStore.getState().partial;
+                const partial = store.getState().partial;
                 if (!partial?.message || partial.message.id !== reply) return;
                 const text = partial.message.message;
                 if (text === previous) return;
@@ -103,7 +105,7 @@ const GenerationSpeed = memo(function GenerationSpeed() {
             closed = true;
             clearInterval(timer);
         };
-    }, [reply]);
+    }, [reply, store]);
 
     const estimate = reply || !saved ? live : null;
     const rate = averageRate(saved, estimate);
@@ -122,18 +124,20 @@ function DraftLinks({ value }: { value: string }) {
     </div>;
 }
 
-export function PromptInput({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) {
+export function PromptInput({ sendOrigin, inputId = 'prompt', multiChat = false }: {
+    sendOrigin: RefObject<DOMRect>; inputId?: string; multiChat?: boolean;
+}) {
     const input = useRef<HTMLTextAreaElement>(null);
     const box = useRef<HTMLDivElement>(null);
-    const edit = useChatStore(s => s.queueEdit);
-    const cancel = useChatStore(s => s.cancelEdit);
+    const edit = useChatPanelStore(s => s.queueEdit);
+    const cancel = useChatPanelStore(s => s.cancelEdit);
     const { value, update, sent } = usePromptDraft(edit);
-    const { files, fileInput, setFiles, addFiles, dragging } = useAttachedFiles(edit);
+    const { files, fileInput, setFiles, addFiles, dragging } = useAttachedFiles(edit, box);
     const { submit, pending } = useMessageSubmit();
-    const running = useChatStore(s => s.running && !s.compacting);
-    const queueing = useChatStore(s => s.running || !!s.queue.length);
-    const notReady = useChatStore(s => s.loading || !!s.connectionError);
-    const stop = useChatStore(s => s.stop);
+    const running = useChatPanelStore(s => s.running && !s.compacting);
+    const queueing = useChatPanelStore(s => s.running || !!s.queue.length);
+    const notReady = useChatPanelStore(s => s.loading || !!s.connectionError);
+    const stop = useChatPanelStore(s => s.stop);
     const filled = !!value.trim() || !!files.length;
     const disabled = pending || notReady || !filled || (!!edit?.items[0].imagesDropped && !files.length);
     const sendLabel = edit ? 'Сохранить в очереди' : queueing ? 'Добавить в очередь' : 'Отправить';
@@ -146,6 +150,7 @@ export function PromptInput({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) 
     }, [edit?.token]);
 
     useLayoutEffect(() => {
+        if (inputId !== 'prompt') return;
         const observer = new ResizeObserver(() => {
             document.documentElement.style.setProperty('--prompt-input-height', `${box.current!.offsetHeight}px`);
         });
@@ -154,7 +159,7 @@ export function PromptInput({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) 
             observer.disconnect();
             sendOrigin.current = null;
         };
-    }, [sendOrigin]);
+    }, [inputId, sendOrigin]);
     useLayoutEffect(() => {
         const area = input.current!;
         area.style.height = 'auto';
@@ -177,7 +182,7 @@ export function PromptInput({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) 
         }
     };
 
-    return <div ref={box} className={styles.composer} data-swipe-ignore="true">
+    return <div ref={box} className={styles.composer} data-swipe-ignore="true" data-multichat={multiChat || undefined}>
         <SubagentPanel />
         <div className={styles.promptInput}>
             {dragging && <div className={styles.dropOverlay}><div className={styles.dropOverlayInner}>
@@ -187,7 +192,7 @@ export function PromptInput({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) 
             <PromptQueue pending={pending || notReady} />
             <AttachedFiles files={files} disabled={pending} remove={index => setFiles(files.filter((_, i) => i !== index))} />
             <DraftLinks value={value} />
-            <textarea id="prompt" ref={input} className={styles.textarea} rows={1} maxLength={140000}
+            <textarea id={inputId} ref={input} className={styles.textarea} rows={1} maxLength={140000}
                 placeholder={edit ? 'Enter — сохранить в очереди' : queueing ? 'Enter — добавить в очередь' : 'Спросите что-нибудь…'}
                 aria-label={edit ? 'Редактирование запроса' : 'Сообщение'} value={value} readOnly={pending}
                 onInput={event => update(event.currentTarget.value)}
@@ -219,6 +224,7 @@ export function PromptInput({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) 
                 <div className={styles.actions}>
                     {running && <button className={styles.buttonSend} onClick={stop} disabled={pending}
                         aria-label="Остановить генерацию" title="Остановить генерацию"><IconStop /></button>}
+                    {multiChat && <ModelSwitcher compact />}
                     {(!running || filled) && <button className={styles.buttonSend} onClick={send} disabled={disabled}
                         aria-label={sendLabel} title={sendLabel}><IconArrowUp /></button>}
                 </div>

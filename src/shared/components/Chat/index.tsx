@@ -1,7 +1,7 @@
 import type { RefObject } from 'preact';
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { memo } from 'preact/compat';
-import { useChatStore } from '@/shared/store/chat.store';
+import { useChatPanelStore } from '@/shared/store/chatContext';
 import { useAskStore } from '@/shared/store/ask.store';
 import type { ChatMessage, Entry, ToolStep, WorkStep } from '@/shared/store/streaming.store';
 import { Skeleton } from '@/shared/components/Skeleton';
@@ -84,52 +84,132 @@ const HistorySkeleton = memo(function HistorySkeleton() {
     </div>;
 });
 
-export function Chat({ sendOrigin }: { sendOrigin: RefObject<DOMRect> }) {
-    const messages = useChatStore(s => s.messages);
-    const submitted = useChatStore(s => s.submitted);
-    const partial = useChatStore(s => s.partial);
-    const running = useChatStore(s => s.running);
-    const session = useChatStore(s => s.chatId);
+export function Chat({ sendOrigin, compact = false }: { sendOrigin: RefObject<DOMRect>; compact?: boolean }) {
+    const messages = useChatPanelStore(s => s.messages);
+    const submitted = useChatPanelStore(s => s.submitted);
+    const partial = useChatPanelStore(s => s.partial);
+    const running = useChatPanelStore(s => s.running);
+    const session = useChatPanelStore(s => s.chatId);
     const workScope = session ?? 'new';
     const waiting = useAskStore(s => !!session && s.has(session));
-    const compacting = useChatStore(s => s.manualCompact || s.compacting);
-    const activeTools = useChatStore(s => s.activeTools);
-    const loading = useChatStore(s => s.loading);
+    const compacting = useChatPanelStore(s => s.manualCompact || s.compacting);
+    const activeTools = useChatPanelStore(s => s.activeTools);
+    const loading = useChatPanelStore(s => s.loading);
+    const historyComplete = useChatPanelStore(s => s.historyComplete);
     const container = useRef<HTMLDivElement>(null);
     const content = useRef<HTMLDivElement>(null);
+    const scrollFrame = useRef(0);
+    const autoScrolling = useRef(false);
+    const autoScrollUntil = useRef(0);
     const lastBubble = useRef<HTMLDivElement>(null);
     const follow = useRef(true);
-    const onJump = useCallback((atBottom: boolean) => { follow.current = atBottom; }, []);
+    const onJump = useCallback((atBottom: boolean) => {
+        autoScrolling.current = false;
+        follow.current = atBottom;
+    }, []);
+    const scrollToBottom = useCallback(() => {
+        const el = container.current;
+        if (!el || !follow.current) return;
+        autoScrolling.current = true;
+        autoScrollUntil.current = Date.now() + 150;
+        el.scrollTop = el.scrollHeight;
+    }, []);
+    const scheduleScrollToBottom = useCallback(() => {
+        if (scrollFrame.current) return;
+        scrollFrame.current = requestAnimationFrame(() => {
+            scrollFrame.current = 0;
+            scrollToBottom();
+        });
+    }, [scrollToBottom]);
     const last = messages.at(-1);
     const tail = running && !submitted && last?.role === 'work' ? last : null;
     const steps = useMemo(() => liveSteps(tail?.steps, partial?.steps, activeTools), [tail, partial?.steps, activeTools]);
+    const onWheel = useCallback((event: WheelEvent) => {
+        const el = container.current;
+        if (!el || !event.deltaY) return;
+        autoScrolling.current = false;
+        autoScrollUntil.current = 0;
+
+        let node = event.target instanceof Element ? event.target : null;
+        let marked = false;
+        let block: HTMLElement | null = null;
+        while (node && node !== el) {
+            if (node instanceof HTMLElement && node.matches('[data-scroll-block]')) {
+                marked = true;
+                if (node.scrollHeight > node.clientHeight) {
+                    block = node;
+                    break;
+                }
+            }
+            node = node.parentElement;
+        }
+        if (!marked) return;
+        if (event.deltaY < 0) follow.current = false;
+        if (!block) return;
+
+        const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * el.clientHeight : event.deltaY;
+        const atTop = block.scrollTop <= 0;
+        const atBottom = block.scrollHeight - block.scrollTop - block.clientHeight <= 1;
+        if ((delta < 0 && atTop) || (delta > 0 && atBottom)) {
+            event.preventDefault();
+            el.scrollTop = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, el.scrollTop + delta));
+            follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        }
+    }, []);
 
     useLayoutEffect(() => {
         const el = container.current!;
+        el.addEventListener('wheel', onWheel, { passive: false });
+        return () => el.removeEventListener('wheel', onWheel);
+    }, [onWheel]);
+
+    useLayoutEffect(() => {
         const resize = new ResizeObserver(() => {
-            if (follow.current) el.scrollTop = el.scrollHeight;
+            if (historyComplete) scheduleScrollToBottom();
         });
         resize.observe(content.current!);
-        resize.observe(el);
-        return () => resize.disconnect();
-    }, []);
+        resize.observe(container.current!);
+        if (!loading) {
+            scrollToBottom();
+            scheduleScrollToBottom();
+        }
+        return () => {
+            resize.disconnect();
+            if (scrollFrame.current) {
+                cancelAnimationFrame(scrollFrame.current);
+                scrollFrame.current = 0;
+            }
+        };
+    }, [historyComplete, loading, scheduleScrollToBottom, scrollToBottom]);
     useLayoutEffect(() => {
         if (submitted || last?.role === 'user') {
             follow.current = true;
             const el = container.current!;
             el.scrollTop = el.scrollHeight;
+            scheduleScrollToBottom();
             // Consume the launch only once, whether the local echo or SSE arrived first.
             if (sendOrigin.current && lastBubble.current) {
                 animateSend(lastBubble.current, sendOrigin.current, el.getBoundingClientRect());
                 sendOrigin.current = null;
             }
         }
-    }, [last, submitted, sendOrigin]);
+    }, [last, submitted, sendOrigin, scheduleScrollToBottom]);
 
     return (
         <>
-            <div ref={container} className={styles.chat} aria-busy={loading}
-                onScroll={({ currentTarget: el }) => { follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
+            <div ref={container} className={`${styles.chat} ${compact ? styles.compact : ''}`} aria-busy={loading}
+                onScroll={({ currentTarget: el }) => {
+                    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+                    if (autoScrolling.current && Date.now() < autoScrollUntil.current) {
+                        if (nearBottom) {
+                            follow.current = true;
+                            autoScrolling.current = false;
+                        }
+                        return;
+                    }
+                    autoScrolling.current = false;
+                    follow.current = nearBottom;
+                }}>
                 <div ref={content} className={styles.content}>
                     {loading ? <HistorySkeleton /> : <>
                         <History messages={messages} count={messages.length - (tail ? 1 : 0)}

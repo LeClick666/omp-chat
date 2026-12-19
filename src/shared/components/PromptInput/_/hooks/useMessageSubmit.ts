@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { useChatStore } from '@/shared/store/chat.store';
+import { useChatPanelStore, useChatPanelStoreApi } from '@/shared/store/chatContext';
 import type { ImageBlock } from '@/shared/services/omp';
 
 function readImage(file: File): Promise<ImageBlock> {
@@ -16,19 +16,20 @@ function readImage(file: File): Promise<ImageBlock> {
 
 export function useMessageSubmit() {
     const [reading, setReading] = useState(false);
-    const pending = useChatStore(s => s.pending);
+    const store = useChatPanelStoreApi();
+    const pending = useChatPanelStore(s => s.pending);
     const submit = async (value: string, files: File[]) => {
         if (reading || pending) return false;
-        const { send, revision, queueEdit } = useChatStore.getState();
+        const { send, revision, queueEdit } = store.getState();
         if (!files.length) return send(value.trim(), []);
         setReading(true);
         try {
             const images = await Promise.all(files.map(readImage));
-            const current = useChatStore.getState();
+            const current = store.getState();
             if (current.revision !== revision || current.queueEdit?.token !== queueEdit?.token) return false;
             return await send(value.trim(), images);
         } catch {
-            if (useChatStore.getState().revision === revision) useChatStore.setState({ error: 'Не удалось прочитать изображение.' });
+            if (store.getState().revision === revision) store.setState({ error: 'Не удалось прочитать изображение.' });
             return false;
         } finally {
             setReading(false);

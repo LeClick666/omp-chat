@@ -24,7 +24,7 @@ export function useChatRouting() {
     useEffect(() => {
         document.title = title ? `${title} · OMP` : 'OMP';
     }, [title]);
-    useEffect(() => { if (cwd) void useChatStore.getState().loadModels(); }, [cwd]);
+    useEffect(() => { if (cwd && !resolving) void useChatStore.getState().loadModels(); }, [cwd, resolving]);
 
     useEffect(() => {
         const { open } = useChatStore.getState();

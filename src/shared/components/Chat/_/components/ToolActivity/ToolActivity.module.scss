@@ -88,7 +88,7 @@
     margin-top: 6px;
     max-height: min(42dvh, 480px);
     overflow: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior: auto;
     scrollbar-width: thin;
     background: var(--modal-background-color);
     color: var(--text-color);

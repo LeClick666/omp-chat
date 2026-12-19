@@ -184,7 +184,7 @@ export const CodeBlock = memo(function CodeBlock({ text, language = '', isStream
                 <CopyButton className={styles.codeBlockCopy} text={text} label="Скопировать код" />
             )}
         </div>
-        <pre className={styles.source}>
+        <pre className={styles.source} data-scroll-block="true">
             {canonical === 'diff' ? <Diff text={text} />
                 : Object.hasOwn(languageImports, canonical) ? <Highlight key={canonical} text={text} language={canonical} />
                 : <code>{text}</code>}

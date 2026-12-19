@@ -65,8 +65,9 @@ function codeFor(tool: ToolStep) {
 function ToolDetails({ tool }: { tool: ToolStep }) {
     const [full, setFull] = useState(false);
     const details = useRef<HTMLElement>(null);
+    const follow = useRef(true);
     useLayoutEffect(() => {
-        if (tool.status === 'draft' && details.current) details.current.scrollTop = details.current.scrollHeight;
+        if (tool.status === 'draft' && details.current && follow.current) details.current.scrollTop = details.current.scrollHeight;
     }, [tool.status, tool.partialJson]);
     const params = [];
     for (const field of fields) {
@@ -85,7 +86,12 @@ function ToolDetails({ tool }: { tool: ToolStep }) {
     const visibleOutput = truncated ? `…\n${output.slice(-previewSize)}` : output;
     const outputDiff = output && /^(?:diff --git |--- [^\n]+\n\+\+\+ |@@ -\d+(?:,\d+)? \+\d+)/m.test(output);
     return (
-        <section ref={details} className={styles.details} data-swipe-ignore="true" aria-label={`Подробности: ${tool.toolName}`}>
+        <section ref={details} className={styles.details} data-scroll-block="true" data-swipe-ignore="true"
+            aria-label={`Подробности: ${tool.toolName}`}
+            onScroll={event => {
+                const el = event.currentTarget;
+                follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 16;
+            }}>
             {!!params.length && <dl className={styles.params}>{params}</dl>}
             {text && <div className={styles.code}>
                 <CodeBlock language={code?.language} text={shortDraft ? `…\n${text.slice(-previewSize)}` : text}

@@ -35,6 +35,17 @@
     }
 }
 
+.compact {
+    height: 34px;
+    max-width: min(190px, 30cqi);
+    padding: 0 7px;
+    gap: 5px;
+    border-radius: 11px;
+    font-size: 12px;
+    > svg { width: 17px; height: 17px; }
+    .name { max-width: 118px; }
+}
+
 .deferred {
     flex: none;
     width: 6px;
@@ -76,6 +87,7 @@
     border-radius: 20px;
     box-shadow: var(--panel-shadow);
     transform-origin: top left;
+    &[data-flipped] { transform-origin: bottom left; }
     &:empty { visibility: hidden; }
     &:popover-open:not(:empty) { animation: var(--surface-open, none); }
     button:focus-visible { outline: 1px solid var(--border-color-2); outline-offset: -1px; }

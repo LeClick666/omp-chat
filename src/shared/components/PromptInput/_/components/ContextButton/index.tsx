@@ -3,7 +3,8 @@ import { UsageRing } from '@/shared/components/UsageRing';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { useProviderUsage } from '@/shared/hooks/useProviderUsage';
 import type { UsageWindow } from '@/shared/services/omp';
-import { modelLoading, useChatStore } from '@/shared/store/chat.store';
+import { modelLoading } from '@/shared/store/chat.store';
+import { useChatPanelStore } from '@/shared/store/chatContext';
 import { useUIStore } from '@/shared/store/ui.store';
 import { accountLabel, percent, resetAt, resetTime } from '@/shared/utils/usage';
 import { contextStats } from './context';
@@ -13,12 +14,12 @@ const tokens = new Intl.NumberFormat('ru-RU');
 const windows = { fiveHour: '5 часов', sevenDay: '7 дней', monthly: '30 дней' } as const;
 
 function useContextInfo() {
-    const models = useChatStore(s => s.models);
-    const model = useChatStore(s => s.model) ?? models?.defaultModel;
+    const models = useChatPanelStore(s => s.models);
+    const model = useChatPanelStore(s => s.model) ?? models?.defaultModel;
     const option = models?.modelList.find(m => m.id === model?.modelId && m.provider === model.provider);
-    const usage = useChatStore(s => s.contextUsage);
-    const newChat = useChatStore(s => !s.chatId);
-    const loading = useChatStore(modelLoading);
+    const usage = useChatPanelStore(s => s.contextUsage);
+    const newChat = useChatPanelStore(s => !s.chatId);
+    const loading = useChatPanelStore(modelLoading);
     return {
         loading,
         model: option?.name ?? model?.modelId, provider: model?.provider, maxOutput: option?.maxTokens,
@@ -75,12 +76,12 @@ function ProviderLimits({ provider }: { provider: string }) {
 }
 
 function CompactButton() {
-    const compact = useChatStore(s => s.compact);
-    const busy = useChatStore(s => s.manualCompact || s.compacting);
-    const disabled = useChatStore(s => !s.chatId || !s.messages.length || s.running || s.pending ||
+    const compact = useChatPanelStore(s => s.compact);
+    const busy = useChatPanelStore(s => s.manualCompact || s.compacting);
+    const disabled = useChatPanelStore(s => !s.chatId || !s.messages.length || s.running || s.pending ||
         s.loading || !!s.connectionError || !!s.queue.length || !!s.queueEdit);
-    const notice = useChatStore(s => s.compactNotice);
-    const error = useChatStore(s => s.error);
+    const notice = useChatPanelStore(s => s.compactNotice);
+    const error = useChatPanelStore(s => s.error);
     const [requested, setRequested] = useState(false);
     return <>
         <button type="button" className={styles.compact} disabled={disabled || busy}

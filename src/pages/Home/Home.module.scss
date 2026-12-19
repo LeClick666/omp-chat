@@ -24,6 +24,44 @@
         z-index: 1;
     }
 
+    .chatDropOverlay {
+        position: absolute;
+        inset: 12px;
+        z-index: 3;
+        display: grid;
+        place-items: center;
+        border: 1px dashed color-mix(in srgb, var(--blue-color) 68%, transparent);
+        border-radius: 22px;
+        background: color-mix(in srgb, var(--blue-color) 10%, transparent);
+        pointer-events: none;
+        animation: chatDropPulse 1s ease-in-out infinite alternate;
+
+        &::before {
+            content: '';
+            position: absolute;
+            inset: 16px;
+            border: 1px solid color-mix(in srgb, var(--blue-color) 24%, transparent);
+            border-radius: 16px;
+        }
+
+        span {
+            position: relative;
+            padding: 11px 16px;
+            border: 1px solid color-mix(in srgb, var(--blue-color) 48%, transparent);
+            border-radius: 13px;
+            background: var(--modal-background-color);
+            color: var(--blue-color);
+            font-size: 14px;
+            font-weight: 550;
+            box-shadow: 0 12px 30px rgb(0 0 0 / 16%);
+        }
+    }
+
+    @keyframes chatDropPulse {
+        from { opacity: .72; transform: scale(.995); }
+        to { opacity: 1; transform: scale(1); }
+    }
+
 	.topNavigation {
 		position: absolute;
 		top: 24px;

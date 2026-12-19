@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { toolActivityLabel } from '@/shared/components/Chat/_/components/Activity';
 import { Unfold } from '@/shared/components/Chat/_/components/Unfold';
 import { IconChevronDown } from '@/shared/icons/IconChevronDown';
-import { useChatStore } from '@/shared/store/chat.store';
+import { useChatPanelStore } from '@/shared/store/chatContext';
 import type { LiveSubagent } from '@/shared/store/subagents';
 import styles from './SubagentPanel.module.scss';
 
@@ -101,7 +101,7 @@ function AgentList({ agents }: { agents: LiveSubagent[] }) {
 }
 
 export const SubagentPanel = memo(function SubagentPanel() {
-    const agents = useChatStore(s => s.subagents);
+    const agents = useChatPanelStore(s => s.subagents);
     const visible = agents.length > 0;
     return <div className={styles.slot} data-open={visible}>
         <Unfold open={visible}>{() => <Panel active={agents} />}</Unfold>

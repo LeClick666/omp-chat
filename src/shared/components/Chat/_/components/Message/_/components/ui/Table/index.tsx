@@ -1,7 +1,7 @@
 import styles from './Table.module.scss';
 
 export const Table = ({ children, ...props }: any) => (
-    <div className={styles.tableWrapper}>
+    <div className={styles.tableWrapper} data-scroll-block="true">
         <table className={styles.markdownTable} {...props}>{children}</table>
     </div>
 );

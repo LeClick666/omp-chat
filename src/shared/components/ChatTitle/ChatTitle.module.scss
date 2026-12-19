@@ -1,0 +1,19 @@
+.title {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.emoji {
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: -4px;
+    width: 20px;
+    height: 20px;
+    margin-right: 2px;
+    font-size: 0;
+    background-image: url('emoji-datasource-apple/img/apple/sheets-256/32.png');
+    background-repeat: no-repeat;
+}

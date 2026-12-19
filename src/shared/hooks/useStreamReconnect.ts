@@ -28,6 +28,7 @@ export type Transcript = {
     contextUsage: ContextUsage | null;
     thinkingLevel: string;
     loading: boolean;
+    historyComplete: boolean;
     error: string | null;
     connectionError: string | null;
 };
@@ -153,7 +154,7 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
         if (change.delivering) delivering = true;
         else void restoreQueue(true);
     });
-    const initialEdit = restoreQueue();
+    restoreQueue();
 
     // Stats and queued messages are not part of the transcript cursor.
     async function readState(position?: Update['web']) {
@@ -354,7 +355,6 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
             while (requested && !signal.aborted) {
                 requested = false;
                 const snapshot = await getContext(id, cursor, signal);
-                if (!cursor) await initialEdit;
                 if (signal.aborted) return;
                 const { context, live } = snapshot;
                 messages = appendHistory(messages, snapshot, turnStats);
@@ -374,7 +374,8 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
                 conflicts = 0;
                 plans.restore(messages, live?.todoPhases, context.todoPhases);
                 const change: Partial<Transcript> = {
-                    messages, generation, loading: false, connectionError: null, taskPlan: plans.current,
+                    messages, generation, loading: false, historyComplete: true,
+                    connectionError: null, taskPlan: plans.current,
                 };
                 if (!live) {
                     clearRoster();
@@ -411,12 +412,14 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
         } catch (error) {
             if (signal.aborted) return;
             const message = errorText(error);
-            // The first persisted message can land between OMP's empty index
-            // lookup and its file-exists check. Only a live, empty cursor can
-            // race that first write; a missing saved chat is a real error.
-            const firstWrite = !!latest && !cursor?.lastEntryId && message.endsWith('Session not found');
-            if ((firstWrite || message.endsWith('Session changed while indexing history')) && ++conflicts <= 2) scheduleSync();
-            else publish({ connectionError: message, loading: false });
+            // Session indexes can briefly lag behind the sidebar while a chat is
+            // opening. Keep the skeleton visible and retry before exposing a
+            // real connection error.
+            const transientNotFound = !cursor && !messages.length && message.endsWith('Session not found');
+            const firstWrite = transientNotFound || (!!latest && !cursor?.lastEntryId && message.endsWith('Session not found'));
+            if ((firstWrite || message.endsWith('Session changed while indexing history')) && ++conflicts <= 4) {
+                scheduleSync();
+            } else publish({ connectionError: message, loading: false });
         } finally {
             syncing = false;
         }
@@ -553,7 +556,13 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
                 void sync();
                 break;
         }
-    }, connectionError => publish({ connectionError }));
+    }, connectionError => {
+        // The event subscription can fail before the first context snapshot
+        // (for example while a session is still being registered). Let the
+        // initial history request decide whether the session really is gone.
+        if (!cursor && !messages.length) return;
+        publish({ connectionError, loading: false });
+    });
     window.addEventListener('focus', reconnect);
     void sync();
     return {

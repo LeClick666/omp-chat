@@ -2,7 +2,8 @@ import { memo } from 'preact/compat';
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { IconSuccess } from '@/shared/icons/IconSuccess';
-import { modelLoading, useChatStore } from '@/shared/store/chat.store';
+import { modelLoading } from '@/shared/store/chat.store';
+import { useChatPanelStore } from '@/shared/store/chatContext';
 import styles from './ThinkingSlider.module.scss';
 
 const levels: Record<string, string> = {
@@ -22,10 +23,10 @@ function EffortIcon() {
 }
 
 function Effort({ options }: { options: string[] }) {
-    const level = useChatStore(s => s.next?.thinkingLevel ?? s.thinkingLevel);
-    const deferred = useChatStore(s => s.next?.thinkingLevel !== undefined && s.next.thinkingLevel !== s.thinkingLevel);
-    const disabled = useChatStore(s => s.pending || !!s.connectionError);
-    const change = useChatStore(s => s.changeThinking);
+    const level = useChatPanelStore(s => s.next?.thinkingLevel ?? s.thinkingLevel);
+    const deferred = useChatPanelStore(s => s.next?.thinkingLevel !== undefined && s.next.thinkingLevel !== s.thinkingLevel);
+    const disabled = useChatPanelStore(s => s.pending || !!s.connectionError);
+    const change = useChatPanelStore(s => s.changeThinking);
     const [preview, setPreview] = useState<number | null>(null);
     const [open, setOpen] = useState(false);
     const trigger = useRef<HTMLButtonElement>(null);
@@ -164,9 +165,9 @@ function Effort({ options }: { options: string[] }) {
 }
 
 export const ThinkingSlider = memo(function ThinkingSlider() {
-    const models = useChatStore(s => s.models);
-    const model = useChatStore(s => s.next?.model ?? s.model) ?? models?.defaultModel;
-    const loading = useChatStore(modelLoading);
+    const models = useChatPanelStore(s => s.models);
+    const model = useChatPanelStore(s => s.next?.model ?? s.model) ?? models?.defaultModel;
+    const loading = useChatPanelStore(modelLoading);
     if (loading) return <div className={styles.loading} role="status" aria-label="Загрузка уровня рассуждений">
         <Skeleton width={20} height={20} /><Skeleton width={90} height={10} />
     </div>;

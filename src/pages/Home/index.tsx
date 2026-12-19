@@ -1,4 +1,4 @@
-import { useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { TaskBoard } from '@/shared/components/Chat/_/components/TaskBoard';
 import { Chat } from '@/shared/components/Chat';
 import { PromptInput } from '@/shared/components/PromptInput';
@@ -14,9 +14,11 @@ import { IconPanelRight } from '@/shared/icons/IconPanelRight';
 import { IconSquarePen } from '@/shared/icons/IconSquarePen';
 import { IconClose } from '@/shared/icons/IconClose';
 import { navigateToChat } from '@/shared/utils/navigation';
+import { CHAT_DND_TYPE, endChatDrag, readChatDrag, useChatDragStore, useChatLayoutStore } from '@/shared/store/chatLayout.store';
 import { IconFolder } from '@/shared/icons/IconFolder';
 import { WorkspacePicker } from './_/components/WorkspacePicker';
 import { LinearBlur } from './_/components/LinearBlur';
+import { ChatWorkspace } from './_/components/ChatWorkspace';
 import styles from './Home.module.scss';
 
 function ChatDirectory() {
@@ -70,14 +72,53 @@ function ChatAlert() {
 export function Home() {
     useChatRouting();
     const id = useChatStore(s => s.chatId);
+    const cwd = useChatStore(s => s.cwd);
     const revision = useChatStore(s => s.revision);
     const animate = useChatStore(s => s.shouldAnimateChat);
+    const panels = useChatLayoutStore(s => s.panels);
+    const addPanel = useChatLayoutStore(s => s.addPanel);
     const dark = useDarkMode();
     const sendOrigin = useRef<DOMRect>(null);
+    const activeDrag = useChatDragStore(state => state.active);
+    const [chatDragOver, setChatDragOver] = useState(false);
+
+    useEffect(() => {
+        if (!activeDrag) setChatDragOver(false);
+    }, [activeDrag]);
+
+    const onDragEnter = (event: DragEvent) => {
+        if (panels.length || (activeDrag?.kind !== 'chat' && !event.dataTransfer?.types.includes(CHAT_DND_TYPE))) return;
+        event.preventDefault();
+        setChatDragOver(true);
+    };
+    const onDragOver = (event: DragEvent) => {
+        if (panels.length || (activeDrag?.kind !== 'chat' && !event.dataTransfer?.types.includes(CHAT_DND_TYPE))) return;
+        event.preventDefault();
+        setChatDragOver(true);
+    };
+    const onDragLeave = (event: DragEvent) => {
+        const related = event.relatedTarget;
+        const current = event.currentTarget as HTMLElement | null;
+        if (!related || !(related instanceof Node) || !current?.contains(related)) setChatDragOver(false);
+    };
+    const onDrop = (event: DragEvent) => {
+        setChatDragOver(false);
+        if (panels.length) return;
+        const panel = readChatDrag(event.dataTransfer);
+        endChatDrag();
+        if (!panel) return;
+        event.preventDefault();
+        if (id && id !== panel.id) addPanel({ id, cwd });
+        addPanel(panel);
+    };
     return (
-        <main className={styles.page}>
-            <TopNavigation />
+        <main className={styles.page} onDragEnter={onDragEnter} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
+            {!panels.length && <TopNavigation />}
             <LinearBlur steps={6} strength={48} tint="var(--background-color)" className={styles.linearBlur} />
+            {!panels.length && chatDragOver && activeDrag?.kind === 'chat' && <div className={styles.chatDropOverlay} aria-hidden="true">
+                <span>Перетащите чат сюда</span>
+            </div>}
+            {panels.length ? <ChatWorkspace /> : <>
             {!id && <FaultyTerminal tint={dark ? '#fff' : '#000'} brightness={1} />}
             {id && <Chat key={id} sendOrigin={sendOrigin} />}
             <div className={`${styles.centeredHelloBlock} ${id ? styles.onBottom : ''} ${animate ? styles.animated : ''}`}
@@ -94,6 +135,7 @@ export function Home() {
                 </div>
             </div>
             {!id && <span className={styles.caption}>ИИ может допускать ошибки. Проверяйте важную информацию.</span>}
+            </>}
         </main>
     );
 }

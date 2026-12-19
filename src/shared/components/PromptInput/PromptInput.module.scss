@@ -4,6 +4,22 @@
     flex-direction: column;
     max-height: max(130px, 100dvh - 130px);
 }
+.composer[data-multichat='true'] {
+    flex: none;
+    width: 100%;
+    padding: 0 8px 8px;
+    box-sizing: border-box;
+
+    .promptInput {
+        min-height: 82px;
+        border: 1px solid var(--border-color);
+        border-radius: 28px;
+        background: var(--background-color);
+        isolation: unset;
+        &::before { display: none; }
+    }
+}
+
 
 .promptInput {
     width: 100%;

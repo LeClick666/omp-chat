@@ -11,7 +11,7 @@ import { selectNext, type PromptChoice } from './nextPrompt';
 
 export type Tools = 'full' | 'basic' | 'none';
 
-type ChatState = Transcript & {
+export type ChatState = Transcript & {
     chatId: string | null;
     cwd: string;
     revision: number;
@@ -41,17 +41,52 @@ type ChatState = Transcript & {
 // The catalog supplies the default, but an existing session may override both the model and its effort.
 export const modelLoading = (s: ChatState) => s.loading || (!s.models && s.modelError === null);
 
+type CachedTranscript = Pick<Transcript, 'messages' | 'generation' | 'model' | 'contextUsage' | 'thinkingLevel'>;
+const transcriptCache = new Map<string, CachedTranscript>();
+const MAX_CACHED_TRANSCRIPTS = 4;
+
+function cachedTranscript(id: string) {
+    const cached = transcriptCache.get(id);
+    if (!cached) return null;
+    transcriptCache.delete(id);
+    transcriptCache.set(id, cached);
+    return cached;
+}
+
+function rememberTranscript(id: string, state: ChatState) {
+    if (!state.messages.length || state.loading || !state.historyComplete || state.submitted || state.connectionError) return;
+    transcriptCache.delete(id);
+    transcriptCache.set(id, {
+        messages: state.messages,
+        generation: state.generation,
+        model: state.model,
+        contextUsage: state.contextUsage,
+        thinkingLevel: state.thinkingLevel,
+    });
+    while (transcriptCache.size > MAX_CACHED_TRANSCRIPTS) {
+        const oldest = transcriptCache.keys().next().value;
+        if (oldest === undefined) break;
+        transcriptCache.delete(oldest);
+    }
+}
+
 const empty: Transcript = {
     messages: [], generation: null, partial: null, running: false, activeTools: [], subagents: [], taskPlan: null, model: null, contextUsage: null,
-    thinkingLevel: '', loading: false, error: null, connectionError: null, compacting: false, queue: [], queueEdit: null, next: null,
+    thinkingLevel: '', loading: false, historyComplete: false, error: null, connectionError: null, compacting: false, queue: [], queueEdit: null, next: null,
 };
 
-export const useChatStore = create<ChatState>((set, get) => {
+export function createChatStore() {
+    return create<ChatState>((set, get) => {
     let stream: SessionStream | undefined;
     const refresh = useChatsStore.getState().fetchChats;
 
     function publish(change: Partial<Transcript>) {
-        const { messages, submitted } = get();
+        const current = get();
+        // Stage paginated history and all dependent UI state until the final
+        // page arrives. Otherwise the first page flashes, then the whole
+        // transcript grows from the top before the scroll jumps to the end.
+        if (current.chatId && !current.historyComplete && change.historyComplete !== true && change.loading !== false) return;
+        const { messages, submitted } = current;
         // OMP may persist the user entry only at the end of the first turn.
         // Replace the local bubble and publish the saved history atomically.
         if (submitted && change.messages && change.messages.length > messages.length) {
@@ -59,6 +94,8 @@ export const useChatStore = create<ChatState>((set, get) => {
         } else {
             set(change);
         }
+        const state = get();
+        if (state.chatId && change.messages && !state.loading) rememberTranscript(state.chatId, state);
     }
 
     async function editQueue(change: QueueUpdate) {
@@ -182,20 +219,29 @@ export const useChatStore = create<ChatState>((set, get) => {
             stream?.close();
             stream = undefined;
             const revision = get().revision + 1;
+            const lookup = () => chatId ? useChatsStore.getState().chats.find(chat => chat.id === chatId) : undefined;
+            const knownChat = lookup();
+            const cached = knownChat && chatId ? cachedTranscript(chatId) : null;
             set({
-                ...empty, chatId, revision, cwd, loading: !!chatId, pending: false, manualCompact: false,
+                ...empty, ...(cached || {}), chatId, revision, cwd: knownChat?.cwd || cwd,
+                loading: !!chatId && !cached, historyComplete: false, pending: false, manualCompact: false,
                 compactNotice: null, submitted: null, shouldAnimateChat: false,
             });
             if (!chatId) return;
-            const lookup = () => useChatsStore.getState().chats.find(chat => chat.id === chatId);
-            if (!lookup()) await refresh();
-            if (revision !== get().revision) return;
-            const chat = lookup();
-            if (!chat) {
-                set({ connectionError: useChatsStore.getState().error || 'Чат не найден на этом компьютере.', loading: false });
+
+            if (!knownChat) {
+                // Start loading the transcript immediately; the session list is
+                // only needed for the working directory and can arrive later.
+                const refreshing = refresh();
+                stream = watchSession(chatId, publish, refresh);
+                await refreshing;
+                if (revision !== get().revision) return;
+                const chat = lookup();
+                if (chat) set({ cwd: chat.cwd });
                 return;
             }
-            set({ cwd: chat.cwd });
+
+            set({ cwd: knownChat.cwd });
             stream = watchSession(chatId, publish, refresh);
         },
         async send(text, images) {
@@ -257,4 +303,7 @@ export const useChatStore = create<ChatState>((set, get) => {
         changeThinking: thinkingLevel => choose({ thinkingLevel }),
         stop: () => command({ type: 'abort' }, {}),
     };
-});
+    });
+}
+
+export const useChatStore = createChatStore();

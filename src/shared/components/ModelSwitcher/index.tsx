@@ -7,7 +7,8 @@ import { IconSuccess } from '@/shared/icons/IconSuccess';
 import { IconAI } from '@/shared/icons/providers/IconAI';
 import marks from '@/shared/icons/providers/brands.svg';
 import type { ModelOption } from '@/shared/services/omp';
-import { modelLoading, useChatStore } from '@/shared/store/chat.store';
+import { modelLoading } from '@/shared/store/chat.store';
+import { useChatPanelStore } from '@/shared/store/chatContext';
 import { modelGroups, searchModels, type ModelGroup } from './catalog';
 import { providerInfo } from './providers';
 import styles from './ModelSwitcher.module.scss';
@@ -101,15 +102,15 @@ function ModelMenu({ options, active, choose }: Selection & { options: ModelOpti
     </div>;
 }
 
-export function ModelSwitcher() {
-    const models = useChatStore(s => s.models);
-    const error = useChatStore(s => s.modelError);
-    const reload = useChatStore(s => s.loadModels);
-    const selected = useChatStore(s => s.next?.model ?? s.model) ?? models?.defaultModel;
-    const deferred = useChatStore(s => !!s.next?.model);
-    const loading = useChatStore(modelLoading);
-    const disabled = useChatStore(s => s.pending || s.loading || !!s.connectionError);
-    const changeModel = useChatStore(s => s.changeModel);
+export function ModelSwitcher({ compact = false }: { compact?: boolean } = {}) {
+    const models = useChatPanelStore(s => s.models);
+    const error = useChatPanelStore(s => s.modelError);
+    const reload = useChatPanelStore(s => s.loadModels);
+    const selected = useChatPanelStore(s => s.next?.model ?? s.model) ?? models?.defaultModel;
+    const deferred = useChatPanelStore(s => !!s.next?.model);
+    const loading = useChatPanelStore(modelLoading);
+    const disabled = useChatPanelStore(s => s.pending || s.loading || !!s.connectionError);
+    const changeModel = useChatPanelStore(s => s.changeModel);
     const id = useId();
     const [open, setOpen] = useState(false);
     const trigger = useRef<HTMLButtonElement>(null);
@@ -125,10 +126,21 @@ export function ModelSwitcher() {
         }
         const position = () => {
             const rect = trigger.current!.getBoundingClientRect();
-            const top = rect.bottom + 6;
+            const height = visualViewport?.height ?? innerHeight;
+            const below = height - rect.bottom - 12;
+            const above = rect.top - 12;
+            const flipped = below < 260 && above > below;
             box.style.setProperty('--button-left', `${rect.left}px`);
-            box.style.top = `${top}px`;
-            box.style.setProperty('--available', `${(visualViewport?.height ?? innerHeight) - top - 12}px`);
+            box.toggleAttribute('data-flipped', flipped);
+            if (flipped) {
+                box.style.top = 'auto';
+                box.style.bottom = `${height - rect.top + 6}px`;
+                box.style.setProperty('--available', `${Math.max(120, above)}px`);
+            } else {
+                box.style.bottom = 'auto';
+                box.style.top = `${rect.bottom + 6}px`;
+                box.style.setProperty('--available', `${Math.max(120, below)}px`);
+            }
         };
         position();
         box.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
@@ -151,12 +163,12 @@ export function ModelSwitcher() {
     }, [open, disabled, models]);
 
     if (loading) {
-        return <div className={styles.trigger} role="status" aria-label="Загрузка модели">
+        return <div className={`${styles.trigger} ${compact ? styles.compact : ''}`} role="status" aria-label="Загрузка модели">
             <Skeleton width={20} height={20} radius={6} /><Skeleton width={124} />
         </div>;
     }
     if (!models?.modelList.length) {
-        return <button className={styles.trigger} title={error ?? undefined} onClick={reload}>
+        return <button className={`${styles.trigger} ${compact ? styles.compact : ''}`} title={error ?? undefined} onClick={reload}>
             {error ? 'Повторить загрузку моделей' : 'Нет моделей OMP'}
         </button>;
     }
@@ -168,7 +180,7 @@ export function ModelSwitcher() {
         if (model !== active && !disabled) void changeModel({ provider: model.provider, modelId: model.id });
     };
     return <>
-        <button type="button" ref={trigger} className={styles.trigger} popovertarget={id}
+            <button type="button" ref={trigger} className={`${styles.trigger} ${compact ? styles.compact : ''}`} popovertarget={id}
             aria-expanded={open} aria-haspopup="dialog" disabled={disabled}
             title={deferred ? `${provider?.name} · Со следующего запроса` : provider?.name}
             aria-description={deferred ? 'Со следующего запроса' : undefined}

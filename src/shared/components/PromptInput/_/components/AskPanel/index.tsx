@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { IconChevronDown } from '@/shared/icons/IconChevronDown';
 import { errorText } from '@/shared/services/omp';
 import { answerAsk, useAskStore, type AskRequest } from '@/shared/store/ask.store';
-import { useChatStore } from '@/shared/store/chat.store';
+import { useChatPanelStore } from '@/shared/store/chatContext';
 import { mountFields } from './fields';
 import styles from './AskPanel.module.scss';
 
@@ -46,7 +46,7 @@ function Question({ session, request }: { session: string; request: AskRequest }
 }
 
 export function AskPanel() {
-    const session = useChatStore(state => state.chatId);
+    const session = useChatPanelStore(state => state.chatId);
     const request = useAskStore(state => session ? state.get(session)?.[0]?.request : undefined);
     return session && request ? <Question key={`${session}:${request.id}`} session={session} request={request} /> : null;
 }
