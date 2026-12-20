@@ -1,10 +1,16 @@
-# Что нового в OMP Chat 0.1.10
+# Что нового в OMP Chat 0.1.11
 
-**[Открыть демо](https://leclick666.github.io/omp-chat/)** · **[Скачать для Windows, macOS и Linux](https://github.com/LeClick666/omp-chat/releases/download/v0.1.10/omp-web-source.zip)** · [Инструкция](https://github.com/LeClick666/omp-chat/blob/v0.1.10/README.md#установка)
+**[Открыть демо](https://leclick666.github.io/omp-chat/)** · **[Скачать для Windows, macOS и Linux](https://github.com/LeClick666/omp-chat/releases/download/v0.1.11/omp-web-source.zip)** · [Инструкция](https://github.com/LeClick666/omp-chat/blob/v0.1.11/README.md#установка)
 
-**Уже пользуетесь OMP Chat?** Нажмите **Обновить v0.1.10** над лимитами аккаунтов, дождитесь окончания работы в чатах и выберите **Установить и перезапустить**. Повторно настраивать провайдера не нужно.
+**Уже пользуетесь OMP Chat?** Нажмите **Обновить v0.1.11** над лимитами аккаунтов, дождитесь окончания работы в чатах и выберите **Установить и перезапустить**. Повторно настраивать провайдера не нужно.
 
 ![OMP Chat: три обложки из серии «Горизонты»](assets/cover.webp)
+
+## Быстрое обновление
+
+Установщик переиспользует зависимости предыдущей версии, если `package.json` и `bun.lock` не изменились. В типичном обновлении пропускается повторный `bun install`: остаётся только сборка интерфейса и перезапуск. В локальной проверке Windows обновление после версии 0.1.9 сократилось примерно с 15 до 3 секунд.
+
+Во время установки и перезапуска в окне обновления отображается индикация процесса. Проверка готовности нового сервера выполняется чаще, поэтому интерфейс возвращается сразу после запуска.
 
 ## Шкала сообщений
 
@@ -42,7 +48,7 @@
 
 ## Первая установка
 
-Скачайте [omp-web-source.zip](https://github.com/LeClick666/omp-chat/releases/download/v0.1.10/omp-web-source.zip), [сверьте SHA-256](https://github.com/LeClick666/omp-chat/releases/download/v0.1.10/omp-web-source.zip.sha256) и полностью распакуйте папку `omp-web`.
+Скачайте [omp-web-source.zip](https://github.com/LeClick666/omp-chat/releases/download/v0.1.11/omp-web-source.zip), [сверьте SHA-256](https://github.com/LeClick666/omp-chat/releases/download/v0.1.11/omp-web-source.zip.sha256) и полностью распакуйте папку `omp-web`.
 
 | Windows x64 | macOS Intel / Apple Silicon | Linux x64 / arm64 с glibc |
 | --- | --- | --- |
@@ -50,4 +56,4 @@
 
 Установщик создаст ярлык **OMP Chat** и откроет [локальный интерфейс](http://127.0.0.1:30178/). Если OMP Web уже работает на порту 30177, приложение подключится к нему. Иначе лаунчер запустит или загрузит совместимую версию. Для настоящего диалога настройте провайдера в **Настройки → OMP Web** и выберите рабочую папку. Не открывайте локальные порты в интернет.
 
-[Подключение и примеры](https://github.com/LeClick666/omp-chat/blob/v0.1.10/README.md#первый-диалог) · [Код под MIT](https://github.com/LeClick666/omp-chat/blob/v0.1.10/LICENSE) · [Сторонние материалы](https://github.com/LeClick666/omp-chat/blob/v0.1.10/THIRD_PARTY_NOTICES.md) · [Сообщить об ошибке](https://github.com/LeClick666/omp-chat/issues)
+[Подключение и примеры](https://github.com/LeClick666/omp-chat/blob/v0.1.11/README.md#первый-диалог) · [Код под MIT](https://github.com/LeClick666/omp-chat/blob/v0.1.11/LICENSE) · [Сторонние материалы](https://github.com/LeClick666/omp-chat/blob/v0.1.11/THIRD_PARTY_NOTICES.md) · [Сообщить об ошибке](https://github.com/LeClick666/omp-chat/issues)

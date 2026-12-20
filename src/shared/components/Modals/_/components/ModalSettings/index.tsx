@@ -145,6 +145,10 @@ function UpdateDialog({ close }: { close: () => void }) {
                         : busy ? 'Дождитесь завершения работы в чатах.'
                         : stage === 'ready' ? 'Обновление установлено. Можно перезагрузить страницу.' : null}
                 </div>
+                {pending && <div className={styles.progress} role="progressbar" aria-label="Обновление OMP Chat"
+                    aria-valuetext={stage === 'installing' ? 'Установка обновления' : 'Перезапуск OMP Chat'}>
+                    <span />
+                </div>}
                 <div className={styles.actions}>
                     <button ref={cancel} type="button" className={styles.action} disabled={pending} onClick={close}>
                         {installed ? 'Закрыть' : 'Отмена'}

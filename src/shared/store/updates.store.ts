@@ -37,7 +37,7 @@ async function waitForRestart(version: string) {
     const deadline = Date.now() + 45_000;
     while (Date.now() < deadline) {
         const { promise, resolve } = Promise.withResolvers<void>();
-        setTimeout(resolve, 750);
+        setTimeout(resolve, 200);
         await promise;
         try {
             const config = await readJson<{ version: string }>('/omp-config.json', { signal: AbortSignal.timeout(2500) });
