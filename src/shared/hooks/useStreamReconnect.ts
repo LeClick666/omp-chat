@@ -21,6 +21,7 @@ export type Transcript = {
     queue: string[];
     queueEdit: QueueEdit | null;
     next: NextPrompt | null;
+    queueLoading: boolean;
     activeTools: ToolStep[];
     subagents: LiveSubagent[];
     taskPlan: TaskPlan | null;
@@ -64,6 +65,7 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
     let queueVersion = 0;
     let queue: string[] = [];
     let changingQueue = false;
+    let queueRestored = false;
     let delivering = false;
     let storageAvailable = true;
     let next: NextPrompt | null = null;
@@ -141,11 +143,20 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
                 if (signal.aborted) return;
                 next = saved.next;
                 delivering = false;
-                publish({ queue: visibleQueue(queue), queueEdit: saved.edit, next });
+                const change: Partial<Transcript> = { queue: visibleQueue(queue), queueEdit: saved.edit, next };
+                if (!queueRestored) {
+                    queueRestored = true;
+                    change.queueLoading = false;
+                }
+                publish(change);
             });
         } catch (error) {
             storageAvailable = false;
             console.warn('Не удалось открыть сохранённую очередь', errorText(error));
+            if (!signal.aborted && !queueRestored) {
+                queueRestored = true;
+                publish({ queueLoading: false });
+            }
         }
     }
 
@@ -154,7 +165,7 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
         if (change.delivering) delivering = true;
         else void restoreQueue(true);
     });
-    restoreQueue();
+    restoreQueue(true);
 
     // Stats and queued messages are not part of the transcript cursor.
     async function readState(position?: Update['web']) {

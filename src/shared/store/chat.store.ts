@@ -73,6 +73,7 @@ function rememberTranscript(id: string, state: ChatState) {
 const empty: Transcript = {
     messages: [], generation: null, partial: null, running: false, activeTools: [], subagents: [], taskPlan: null, model: null, contextUsage: null,
     thinkingLevel: '', loading: false, historyComplete: false, error: null, connectionError: null, compacting: false, queue: [], queueEdit: null, next: null,
+    queueLoading: false,
 };
 
 export function createChatStore() {
@@ -85,7 +86,8 @@ export function createChatStore() {
         // Stage paginated history and all dependent UI state until the final
         // page arrives. Otherwise the first page flashes, then the whole
         // transcript grows from the top before the scroll jumps to the end.
-        if (current.chatId && !current.historyComplete && change.historyComplete !== true && change.loading !== false) return;
+        if (current.chatId && !current.historyComplete && change.historyComplete !== true && change.loading !== false &&
+            !('queue' in change) && !('queueEdit' in change) && !('next' in change) && !('queueLoading' in change)) return;
         const { messages, submitted } = current;
         // OMP may persist the user entry only at the end of the first turn.
         // Replace the local bubble and publish the saved history atomically.
@@ -99,8 +101,8 @@ export function createChatStore() {
     }
 
     async function editQueue(change: QueueUpdate) {
-        const { pending, loading, revision, connectionError, next } = get();
-        if (!stream || pending || loading || connectionError) return false;
+        const { pending, loading, queueLoading, revision, connectionError, next } = get();
+        if (!stream || pending || loading || queueLoading || connectionError) return false;
         const optimistic = 'choice' in change ? { ...change.choice, items: next?.items ?? [] } : next;
         set({ pending: true, error: null, next: optimistic });
         try {
@@ -137,7 +139,7 @@ export function createChatStore() {
 
     async function choose(pick: PromptChoice) {
         const chat = get();
-        if (chat.loading || chat.pending || chat.connectionError) return;
+        if (chat.loading || chat.pending || chat.queueLoading || chat.connectionError) return;
         if (chat.chatId && (chat.running || chat.compacting || chat.queue.length || chat.next)) {
             await editQueue({ choice: selectNext(chat, pick) });
         } else if (pick.model) {
@@ -225,7 +227,7 @@ export function createChatStore() {
             set({
                 ...empty, ...(cached || {}), chatId, revision, cwd: knownChat?.cwd || cwd,
                 loading: !!chatId && !cached, historyComplete: false, pending: false, manualCompact: false,
-                compactNotice: null, submitted: null, shouldAnimateChat: false,
+                queueLoading: !!chatId, compactNotice: null, submitted: null, shouldAnimateChat: false,
             });
             if (!chatId) return;
 
@@ -245,8 +247,8 @@ export function createChatStore() {
             stream = watchSession(chatId, publish, refresh);
         },
         async send(text, images) {
-            const { chatId, pending, loading, running, queue, queueEdit, connectionError, model, tools, thinkingLevel, revision } = get();
-            if (pending || loading || connectionError || (!text && !images.length)) return false;
+            const { chatId, pending, loading, queueLoading, running, queue, queueEdit, connectionError, model, tools, thinkingLevel, revision } = get();
+            if (pending || loading || queueLoading || connectionError || (!text && !images.length)) return false;
             if (queueEdit) return editQueue({ token: queueEdit.token, replacement: { message: text, images } });
             set({ pending: true, compactNotice: null, error: null });
             try {
@@ -287,8 +289,8 @@ export function createChatStore() {
         },
         checkAutoCompact,
         async compact() {
-            const { chatId, pending, loading, connectionError, running, messages, queue, queueEdit } = get();
-            if (!chatId || pending || loading || connectionError || running || !messages.length || queue.length || queueEdit) return;
+            const { chatId, pending, loading, queueLoading, connectionError, running, messages, queue, queueEdit } = get();
+            if (!chatId || pending || loading || queueLoading || connectionError || running || !messages.length || queue.length || queueEdit) return;
             await runCompact(chatId);
         },
         editQueued: index => editQueue({ index, queue: get().queue }),

@@ -136,14 +136,15 @@ export function PromptInput({ sendOrigin, inputId = 'prompt', multiChat = false 
     const { files, fileInput, setFiles, addFiles, dragging } = useAttachedFiles(edit, box);
     const { submit, pending } = useMessageSubmit();
     const compacting = useChatPanelStore(s => s.manualCompact || s.compacting);
+    const queueLoading = useChatPanelStore(s => s.queueLoading);
     const running = useChatPanelStore(s => s.running && !s.compacting);
     const queueing = useChatPanelStore(s => s.running || !!s.queue.length);
     const notReady = useChatPanelStore(s => s.loading || !!s.connectionError);
     const stop = useChatPanelStore(s => s.stop);
     const filled = !!value.trim() || !!files.length;
-    const inputLock = promptInputLock(pending, compacting);
+    const inputLock = promptInputLock(pending, compacting, queueLoading);
     const disabled = inputLock.sendDisabled || notReady || !filled || (!!edit?.items[0].imagesDropped && !files.length);
-    const sendLabel = edit ? 'Сохранить в очереди' : queueing ? 'Добавить в очередь' : 'Отправить';
+    const sendLabel = queueLoading ? 'Восстанавливаю очередь…' : edit ? 'Сохранить в очереди' : queueing ? 'Добавить в очередь' : 'Отправить';
 
     useLayoutEffect(() => {
         if (!edit) return;
@@ -192,12 +193,12 @@ export function PromptInput({ sendOrigin, inputId = 'prompt', multiChat = false 
                 <IconImage color="currentColor" /> Отпустите, чтобы прикрепить изображение
             </div></div>}
             <AskPanel />
-            <PromptQueue pending={pending || notReady} />
+            <PromptQueue pending={pending || notReady || queueLoading} />
             <AttachedFiles files={files} disabled={pending} remove={index => setFiles(files.filter((_, i) => i !== index))} />
             <DraftLinks value={value} />
             <textarea id={inputId} ref={input} className={styles.textarea} rows={1} maxLength={140000}
-                placeholder={compacting ? 'Сжимает контекст…' : edit ? 'Enter — сохранить в очереди' : queueing ? 'Enter — добавить в очередь' : 'Спросите что-нибудь…'}
-                aria-label={edit ? 'Редактирование запроса' : 'Сообщение'} aria-busy={compacting || undefined}
+                placeholder={compacting ? 'Сжимает контекст…' : queueLoading ? 'Восстанавливаю очередь…' : edit ? 'Enter — сохранить в очереди' : queueing ? 'Enter — добавить в очередь' : 'Спросите что-нибудь…'}
+                aria-label={edit ? 'Редактирование запроса' : 'Сообщение'} aria-busy={compacting || queueLoading || undefined}
                 value={value} readOnly={inputLock.readOnly}
                 onInput={event => update(event.currentTarget.value)}
                 onKeyDown={event => {

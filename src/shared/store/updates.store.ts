@@ -25,7 +25,8 @@ function loadPreference() {
 }
 
 export const activeChatBusy = (chat: Transcript & { pending: boolean }) =>
-    chat.pending || chat.running || chat.compacting || chat.loading || chat.queue.length > 0 || !!chat.queueEdit || chat.subagents.length > 0;
+    chat.pending || chat.running || chat.compacting || chat.loading || chat.queueLoading ||
+    chat.queue.length > 0 || !!chat.queueEdit || chat.subagents.length > 0;
 
 async function readJson<T>(url: string, options: RequestInit): Promise<T> {
     const response = await fetch(url, { cache: 'no-store', ...options });
