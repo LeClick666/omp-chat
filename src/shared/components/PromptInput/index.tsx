@@ -6,6 +6,7 @@ import { ModelSwitcher } from '@/shared/components/ModelSwitcher';
 import { IconImage } from '@/shared/icons/IconImage';
 import { usePromptDraft } from '@/shared/hooks/usePromptDraft';
 import { linksIn } from '@/shared/utils/links';
+import { promptInputLock } from '@/shared/utils/promptInputState';
 import { averageRate, type Generation } from '@/shared/utils/tokenRate';
 import { IconArrowUp } from '@/shared/icons/IconArrowUp';
 import { IconPaperclip } from '@/shared/icons/chat/IconPaperclip';
@@ -134,12 +135,14 @@ export function PromptInput({ sendOrigin, inputId = 'prompt', multiChat = false 
     const { value, update, sent } = usePromptDraft(edit);
     const { files, fileInput, setFiles, addFiles, dragging } = useAttachedFiles(edit, box);
     const { submit, pending } = useMessageSubmit();
+    const compacting = useChatPanelStore(s => s.manualCompact || s.compacting);
     const running = useChatPanelStore(s => s.running && !s.compacting);
     const queueing = useChatPanelStore(s => s.running || !!s.queue.length);
     const notReady = useChatPanelStore(s => s.loading || !!s.connectionError);
     const stop = useChatPanelStore(s => s.stop);
     const filled = !!value.trim() || !!files.length;
-    const disabled = pending || notReady || !filled || (!!edit?.items[0].imagesDropped && !files.length);
+    const inputLock = promptInputLock(pending, compacting);
+    const disabled = inputLock.sendDisabled || notReady || !filled || (!!edit?.items[0].imagesDropped && !files.length);
     const sendLabel = edit ? 'Сохранить в очереди' : queueing ? 'Добавить в очередь' : 'Отправить';
 
     useLayoutEffect(() => {
@@ -193,8 +196,9 @@ export function PromptInput({ sendOrigin, inputId = 'prompt', multiChat = false 
             <AttachedFiles files={files} disabled={pending} remove={index => setFiles(files.filter((_, i) => i !== index))} />
             <DraftLinks value={value} />
             <textarea id={inputId} ref={input} className={styles.textarea} rows={1} maxLength={140000}
-                placeholder={edit ? 'Enter — сохранить в очереди' : queueing ? 'Enter — добавить в очередь' : 'Спросите что-нибудь…'}
-                aria-label={edit ? 'Редактирование запроса' : 'Сообщение'} value={value} readOnly={pending}
+                placeholder={compacting ? 'Сжимает контекст…' : edit ? 'Enter — сохранить в очереди' : queueing ? 'Enter — добавить в очередь' : 'Спросите что-нибудь…'}
+                aria-label={edit ? 'Редактирование запроса' : 'Сообщение'} aria-busy={compacting || undefined}
+                value={value} readOnly={inputLock.readOnly}
                 onInput={event => update(event.currentTarget.value)}
                 onKeyDown={event => {
                     if (edit && event.key === 'Escape' && !event.isComposing && !pending) {
@@ -225,8 +229,8 @@ export function PromptInput({ sendOrigin, inputId = 'prompt', multiChat = false 
                     {running && <button className={styles.buttonSend} onClick={stop} disabled={pending}
                         aria-label="Остановить генерацию" title="Остановить генерацию"><IconStop /></button>}
                     {multiChat && <ModelSwitcher compact />}
-                    {(!running || filled) && <button className={styles.buttonSend} onClick={send} disabled={disabled}
-                        aria-label={sendLabel} title={sendLabel}><IconArrowUp /></button>}
+                    {(!running || filled) && <button className={`${styles.buttonSend} ${compacting ? styles.compacting : ''}`} onClick={send}
+                        disabled={disabled} aria-label={sendLabel} title={sendLabel}><IconArrowUp /></button>}
                 </div>
             </div>
             <GenerationSpeed />

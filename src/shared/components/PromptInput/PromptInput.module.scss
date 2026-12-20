@@ -157,6 +157,12 @@
         &:disabled {
             opacity: .45;
         }
+
+        &.compacting {
+            background-color: var(--item-hover-color);
+            opacity: .9;
+            path { stroke: var(--text-second-color); }
+        }
     }
 }
 

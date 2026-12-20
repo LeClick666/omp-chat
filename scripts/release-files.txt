@@ -173,6 +173,7 @@ src/shared/store/ui.store.ts
 src/shared/store/updates.store.ts
 src/shared/utils/links.ts
 src/shared/utils/navigation.ts
+src/shared/utils/promptInputState.ts
 src/shared/utils/throttle.ts
 src/shared/utils/tokenRate.ts
 src/shared/utils/usage.ts
