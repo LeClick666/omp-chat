@@ -54,6 +54,11 @@ export function toChatMessage(id: string, source: OmpMessage, override?: Message
     const stats = override === undefined ? statsFor(source) : override ?? undefined;
     return { id, role, message, attachments, stats };
 }
+export function userMessageFromEvent(event: Pick<Update, 'message' | 'messageId'>, fallbackId: string): ChatMessage | null {
+    const source = event.message;
+    if (!source || typeof source !== 'object' || source.role !== 'user') return null;
+    return toChatMessage(event.messageId ?? fallbackId, source);
+}
 
 function workStep(block: Block, streaming: boolean): WorkStep | undefined {
     if (block.type === 'toolCall') {

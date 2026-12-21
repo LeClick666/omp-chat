@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { OmpMessage, Snapshot } from '../src/shared/services/omp';
-import { appendHistory, toChatMessage, type TurnStats } from '../src/shared/store/streaming.store';
+import { appendHistory, toChatMessage, userMessageFromEvent, type TurnStats } from '../src/shared/store/streaming.store';
 
 const timestamp = 1_797_573_373_938;
 
@@ -40,4 +40,17 @@ test('aggregates work and answer usage from one prompt', () => {
 
 test('does not attach assistant stats to user messages', () => {
     expect(toChatMessage('prompt-1', { role: 'user', content: 'Проверь' })?.stats).toBeUndefined();
+});
+
+test('creates an optimistic bubble from a user stream event', () => {
+    expect(userMessageFromEvent({
+        messageId: 'queued-1',
+        message: { role: 'user', content: 'Пожалуйста, посмотри на этот баг' },
+    }, 'fallback')).toEqual({
+        id: 'queued-1', role: 'user', message: 'Пожалуйста, посмотри на этот баг', attachments: [],
+    });
+    expect(userMessageFromEvent({
+        messageId: 'reply-1',
+        message: { role: 'assistant', content: 'Готово' },
+    }, 'fallback')).toBeNull();
 });

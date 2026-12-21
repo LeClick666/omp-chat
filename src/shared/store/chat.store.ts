@@ -73,7 +73,7 @@ function rememberTranscript(id: string, state: ChatState) {
 const empty: Transcript = {
     messages: [], generation: null, partial: null, running: false, activeTools: [], subagents: [], taskPlan: null, model: null, contextUsage: null,
     thinkingLevel: '', loading: false, historyComplete: false, error: null, connectionError: null, compacting: false, queue: [], queueEdit: null, next: null,
-    queueLoading: false,
+    queueLoading: false, submitted: null,
 };
 
 export function createChatStore() {
@@ -87,7 +87,7 @@ export function createChatStore() {
         // page arrives. Otherwise the first page flashes, then the whole
         // transcript grows from the top before the scroll jumps to the end.
         if (current.chatId && !current.historyComplete && change.historyComplete !== true && change.loading !== false &&
-            !('queue' in change) && !('queueEdit' in change) && !('next' in change) && !('queueLoading' in change)) return;
+            !('queue' in change) && !('queueEdit' in change) && !('next' in change) && !('queueLoading' in change) && !('submitted' in change)) return;
         const { messages, submitted } = current;
         // OMP may persist the user entry only at the end of the first turn.
         // Replace the local bubble and publish the saved history atomically.
@@ -269,9 +269,10 @@ export function createChatStore() {
                 } else await agent(id, { type: 'prompt', message: text, images: images.length ? images : undefined });
                 if (revision !== get().revision) return true;
                 if (!chatId) history.pushState(null, '', `/c/${encodeURIComponent(id)}`);
-                const submitted = get().messages.length > before ? null : toChatMessage('submitted', {
+                const current = get();
+                const submitted = current.submitted ?? (current.messages.length > before ? null : toChatMessage('submitted', {
                     role: 'user', content: images.length ? [{ type: 'text', text }, ...images] : text,
-                });
+                }));
                 // The command can be acknowledged before agent_start. Clear
                 // the old board now, but don't mask new live tasks until disk sync.
                 if (submitted && !get().running) stream?.beginPrompt();

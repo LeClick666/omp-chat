@@ -70,6 +70,13 @@ function animateSend(bubble: HTMLDivElement, origin: DOMRect, viewport: DOMRect)
         { transform: 'none', opacity: 1 },
     ], { duration: 420 });
 }
+function animateQueued(bubble: HTMLDivElement) {
+    bubble.animate([
+        { transform: 'translateY(10px) scale(.985)', opacity: .2 },
+        { transform: 'translateY(-2px) scale(1.01)', opacity: 1, offset: .72, easing: 'ease-out' },
+        { transform: 'none', opacity: 1 },
+    ], { duration: 280, easing: 'ease-out' });
+}
 
 const HistorySkeleton = memo(function HistorySkeleton() {
     return <div className={styles.historySkeleton} role="status" aria-label="Загрузка истории чата">
@@ -188,8 +195,10 @@ export function Chat({ sendOrigin, compact = false }: { sendOrigin: RefObject<DO
             el.scrollTop = el.scrollHeight;
             scheduleScrollToBottom();
             // Consume the launch only once, whether the local echo or SSE arrived first.
-            if (sendOrigin.current && lastBubble.current) {
-                animateSend(lastBubble.current, sendOrigin.current, el.getBoundingClientRect());
+            if (lastBubble.current) {
+                const origin = sendOrigin.current;
+                if (origin) animateSend(lastBubble.current, origin, el.getBoundingClientRect());
+                else if (submitted && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) animateQueued(lastBubble.current);
                 sendOrigin.current = null;
             }
         }

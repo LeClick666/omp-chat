@@ -2,7 +2,7 @@ import {
     agent, errorText, getContext, type ContextUsage, type Cursor,
     type ImageBlock, type Model, type SubagentPayload, type Update,
 } from '@/shared/services/omp';
-import { appendHistory, StreamingMessage, type Entry, type LiveReply, type ToolStep, type TurnStats } from '@/shared/store/streaming.store';
+import { appendHistory, StreamingMessage, userMessageFromEvent, type ChatMessage, type Entry, type LiveReply, type ToolStep, type TurnStats } from '@/shared/store/streaming.store';
 import { TaskPlans, type TaskPlan } from '@/shared/store/taskPlan';
 import { SubagentRoster, type LiveSubagent } from '@/shared/store/subagents';
 import { beginEdit, finishEdit, queueChanged, type QueueChange, type QueueEdit, type QueuedPrompt } from '@/shared/store/queueEdit';
@@ -22,6 +22,7 @@ export type Transcript = {
     queueEdit: QueueEdit | null;
     next: NextPrompt | null;
     queueLoading: boolean;
+    submitted: ChatMessage | null;
     activeTools: ToolStep[];
     subagents: LiveSubagent[];
     taskPlan: TaskPlan | null;
@@ -482,7 +483,18 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
             case 'message_update':
                 if (typeof event.message === 'object' && event.message.role !== 'assistant') {
                     // Queued follow-ups can share one agent_start.
-                    if (event.type === 'message_start' && event.message.role === 'user') beginPrompt();
+                    if (event.type === 'message_start' && event.message.role === 'user') {
+                        beginPrompt();
+                        const submitted = userMessageFromEvent(event, `submitted-${Date.now()}`);
+                        const last = messages.at(-1);
+                        const visible = submitted && (event.messageId
+                            ? messages.some(item => item.role === 'user' && item.id === event.messageId)
+                            : last?.role === 'user' && last.message === submitted.message);
+                        if (submitted && !visible) publish({ submitted });
+                        // The backend message is already authoritative, but the
+                        // cursor may not expose it until the answer starts.
+                        void sync();
+                    }
                     break;
                 }
                 if (partial.apply(event) && !frame) {
