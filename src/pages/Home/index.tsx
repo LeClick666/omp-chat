@@ -76,6 +76,7 @@ export function Home() {
     const revision = useChatStore(s => s.revision);
     const animate = useChatStore(s => s.shouldAnimateChat);
     const panels = useChatLayoutStore(s => s.panels);
+    const workspaceOpen = useChatLayoutStore(s => s.open);
     const addPanel = useChatLayoutStore(s => s.addPanel);
     const dark = useDarkMode();
     const sendOrigin = useRef<DOMRect>(null);
@@ -87,12 +88,12 @@ export function Home() {
     }, [activeDrag]);
 
     const onDragEnter = (event: DragEvent) => {
-        if (panels.length || (activeDrag?.kind !== 'chat' && !event.dataTransfer?.types.includes(CHAT_DND_TYPE))) return;
+        if (workspaceOpen || (activeDrag?.kind !== 'chat' && !event.dataTransfer?.types.includes(CHAT_DND_TYPE))) return;
         event.preventDefault();
         setChatDragOver(true);
     };
     const onDragOver = (event: DragEvent) => {
-        if (panels.length || (activeDrag?.kind !== 'chat' && !event.dataTransfer?.types.includes(CHAT_DND_TYPE))) return;
+        if (workspaceOpen || (activeDrag?.kind !== 'chat' && !event.dataTransfer?.types.includes(CHAT_DND_TYPE))) return;
         event.preventDefault();
         setChatDragOver(true);
     };
@@ -103,7 +104,7 @@ export function Home() {
     };
     const onDrop = (event: DragEvent) => {
         setChatDragOver(false);
-        if (panels.length) return;
+        if (workspaceOpen) return;
         const panel = readChatDrag(event.dataTransfer);
         endChatDrag();
         if (!panel) return;
@@ -113,12 +114,12 @@ export function Home() {
     };
     return (
         <main className={styles.page} onDragEnter={onDragEnter} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
-            {!panels.length && <TopNavigation />}
+            {!workspaceOpen && <TopNavigation />}
             <LinearBlur steps={6} strength={48} tint="var(--background-color)" className={styles.linearBlur} />
-            {!panels.length && chatDragOver && activeDrag?.kind === 'chat' && <div className={styles.chatDropOverlay} aria-hidden="true">
+            {!workspaceOpen && chatDragOver && activeDrag?.kind === 'chat' && <div className={styles.chatDropOverlay} aria-hidden="true">
                 <span>Перетащите чат сюда</span>
             </div>}
-            {panels.length ? <ChatWorkspace /> : <>
+            {workspaceOpen && panels.length > 1 ? <ChatWorkspace /> : <>
             {!id && <FaultyTerminal tint={dark ? '#fff' : '#000'} brightness={1} />}
             {id && <Chat key={id} sendOrigin={sendOrigin} />}
             <div className={`${styles.centeredHelloBlock} ${id ? styles.onBottom : ''} ${animate ? styles.animated : ''}`}

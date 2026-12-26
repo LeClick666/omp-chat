@@ -6,6 +6,7 @@ type LayoutSnapshot = {
     columns: 2 | 3 | 4;
     direction: LayoutDirection;
     sizes: Record<string, number>;
+    open: boolean;
 };
 
 export type LayoutDirection = 'vertical' | 'horizontal';
@@ -47,9 +48,10 @@ function readLayout(): LayoutSnapshot {
             columns: validColumns(value?.columns),
             direction: value?.direction === 'horizontal' ? 'horizontal' : 'vertical',
             sizes: validSizes(value?.sizes),
+            open: value?.open ?? panels.length > 1,
         };
     } catch {
-        return { panels: [], columns: 2, direction: 'vertical', sizes: {} };
+        return { panels: [], columns: 2, direction: 'vertical', sizes: {}, open: false };
     }
 }
 
@@ -104,6 +106,7 @@ export const useChatLayoutStore = create<LayoutSnapshot & {
     reorderPanel: (id: string, beforeId: string) => void;
     setColumns: (columns: 2 | 3 | 4) => void;
     setDirection: (direction: LayoutDirection) => void;
+    setWorkspaceOpen: (open: boolean) => void;
     setPanelSizes: (sizes: Record<string, number>, persistNow?: boolean) => void;
     movePanel: (id: string, beforeId: string | null) => void;
     swapPanels: (firstId: string, secondId: string) => void;
@@ -118,9 +121,10 @@ export const useChatLayoutStore = create<LayoutSnapshot & {
                     return state;
                 }
                 const panels = [...state.panels, panel];
-                persist({ panels, columns: state.columns, direction: state.direction, sizes: state.sizes });
+                const open = true;
+                persist({ panels, columns: state.columns, direction: state.direction, sizes: state.sizes, open });
                 added = true;
-                return { panels };
+                return { panels, open };
             });
             return added;
         },
@@ -132,8 +136,9 @@ export const useChatLayoutStore = create<LayoutSnapshot & {
                 const panels = state.panels.filter(panel => panel.id !== id);
                 const sizes = { ...state.sizes };
                 delete sizes[id];
-                persist({ panels, columns: state.columns, direction: state.direction, sizes });
-                return { panels, sizes };
+                const open = panels.length > 1;
+                persist({ panels, columns: state.columns, direction: state.direction, sizes, open });
+                return { panels, sizes, open };
             });
         },
         clearPanels() {
@@ -141,8 +146,8 @@ export const useChatLayoutStore = create<LayoutSnapshot & {
             const panels = get().panels;
             for (const panel of panels) void getChatPanelStore(panel.id).getState().open(null);
             set(state => {
-                persist({ panels: [], columns: state.columns, direction: state.direction, sizes: {} });
-                return { panels: [], sizes: {} };
+                persist({ panels: [], columns: state.columns, direction: state.direction, sizes: {}, open: false });
+                return { panels: [], sizes: {}, open: false };
             });
         },
         reorderPanel(id, beforeId) {
@@ -150,20 +155,27 @@ export const useChatLayoutStore = create<LayoutSnapshot & {
         },
         setColumns(columns) {
             set(state => {
-                persist({ panels: state.panels, columns, direction: state.direction, sizes: state.sizes });
+                persist({ panels: state.panels, columns, direction: state.direction, sizes: state.sizes, open: state.open });
                 return { columns };
             });
         },
         setDirection(direction) {
             set(state => {
-                persist({ panels: state.panels, columns: state.columns, direction, sizes: state.sizes });
+                persist({ panels: state.panels, columns: state.columns, direction, sizes: state.sizes, open: state.open });
                 return { direction };
+            });
+        },
+        setWorkspaceOpen(open) {
+            set(state => {
+                const next = !!open && state.panels.length > 1;
+                persist({ panels: state.panels, columns: state.columns, direction: state.direction, sizes: state.sizes, open: next });
+                return next === state.open ? state : { open: next };
             });
         },
         setPanelSizes(sizes, persistNow = true) {
             set(state => {
                 const valid = Object.fromEntries(Object.entries(sizes).filter(([, size]) => Number.isFinite(size) && size > 0));
-                if (persistNow) persist({ panels: state.panels, columns: state.columns, direction: state.direction, sizes: valid });
+                if (persistNow) persist({ panels: state.panels, columns: state.columns, direction: state.direction, sizes: valid, open: state.open });
                 return { sizes: valid };
             });
         },
@@ -177,7 +189,7 @@ export const useChatLayoutStore = create<LayoutSnapshot & {
                 const target = beforeId ? panels.findIndex(item => item.id === beforeId) : panels.length;
                 if (target < 0) return state;
                 panels.splice(target, 0, panel);
-                persist({ panels, columns: state.columns, direction: state.direction, sizes: state.sizes });
+                persist({ panels, columns: state.columns, direction: state.direction, sizes: state.sizes, open: state.open });
                 return { panels };
             });
         },
@@ -189,7 +201,7 @@ export const useChatLayoutStore = create<LayoutSnapshot & {
                 if (first < 0 || second < 0) return state;
                 const panels = state.panels.slice();
                 [panels[first], panels[second]] = [panels[second], panels[first]];
-                persist({ panels, columns: state.columns, direction: state.direction, sizes: state.sizes });
+                persist({ panels, columns: state.columns, direction: state.direction, sizes: state.sizes, open: state.open });
                 return { panels };
             });
         },

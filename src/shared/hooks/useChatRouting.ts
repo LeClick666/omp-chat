@@ -1,5 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import { useChatStore } from '../store/chat.store';
+import { useChatLayoutStore } from '../store/chatLayout.store';
 import { syncChatTitles, useChatsStore } from '../store/chats.store';
 import { subscribeEvents } from './useAskSSE';
 import { activeSessionIds } from '@/shared/utils/chatActivity';
@@ -12,6 +13,9 @@ export function syncChatFromUrl() {
         id = linked;
         history.replaceState(null, '', `/c/${id}`);
     }
+    const layout = useChatLayoutStore.getState();
+    const inMultiChat = !!id && layout.panels.length > 1 && layout.panels.some(panel => panel.id === id);
+    layout.setWorkspaceOpen(inMultiChat);
     void useChatStore.getState().open(id ?? null, id ? undefined : history.state?.cwd);
     if (!id) void useChatsStore.getState().fetchChats();
 }
