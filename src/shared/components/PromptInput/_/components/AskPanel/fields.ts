@@ -4,7 +4,7 @@ type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 type Value = string | string[] | number | boolean;
 const tags = new Set(('fieldset legend label input textarea select option optgroup p div span strong b em i small ' +
     'h1 h2 h3 h4 h5 h6 pre code br hr ul ol li table thead tbody tr th td blockquote').split(' '));
-const inputTypes = new Set('radio checkbox text number date time email url tel search range hidden'.split(' '));
+const inputTypes = new Set('radio checkbox text password number date time email url tel search range hidden'.split(' '));
 
 function choice(name: string, value: string, text: string, multi = false, checked = false) {
     const label = document.createElement('label');
@@ -57,10 +57,12 @@ function appendSafe(parent: HTMLElement, node: Node) {
     }
     if (!tags.has(tag)) return;
     const element = document.createElement(tag);
-    if (tag === 'input') {
-        const type = node.getAttribute('type')?.toLowerCase() || 'text';
+    const type = tag === 'input' ? node.getAttribute('type')?.toLowerCase() || 'text' : undefined;
+    if (type) {
         if (!inputTypes.has(type)) return;
         element.setAttribute('type', type);
+        // An agent's question is not a login form for this site.
+        if (type === 'password') element.setAttribute('autocomplete', 'new-password');
     }
     if (node.id) element.id = `ask-field-${node.id}`;
     if (tag === 'label' && node.hasAttribute('for')) element.setAttribute('for', `ask-field-${node.getAttribute('for')}`);
@@ -68,6 +70,7 @@ function appendSafe(parent: HTMLElement, node: Node) {
     if (name && ['input', 'select', 'textarea'].includes(tag)) element.setAttribute('name', `field:${name}`);
     for (const attr of ['value', 'checked', 'selected', 'multiple', 'required', 'disabled', 'min', 'max', 'step', 'minlength',
         'maxlength', 'placeholder', 'aria-label', 'label']) {
+        if (type === 'password' && attr === 'value') continue;
         const value = node.getAttribute(attr);
         if (value !== null) element.setAttribute(attr, value);
     }
@@ -152,6 +155,7 @@ export function mountFields(root: HTMLElement, request: AskRequest) {
         if (field instanceof HTMLTextAreaElement) field.value = text ?? '';
         else {
             field.type = options?.secret ? 'password' : 'text';
+            if (options?.secret) field.autocomplete = 'new-password';
             field.placeholder = text ?? '';
         }
         label.append(title, field);

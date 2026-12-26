@@ -52,7 +52,7 @@
     overflow-y: auto;
     padding-inline: 12px;
     scrollbar-width: thin;
-    p { padding: 14px; color: var(--text-second-color); font-size: 13px; }
+    > p { padding: 14px; color: var(--text-second-color); font-size: 13px; }
     .row {
         display: flex;
         align-items: center;
@@ -60,8 +60,8 @@
         border-radius: 14px;
         &:hover, &:focus-within { background: var(--item-hover-color); }
         &:has([aria-current]) { background: var(--item-active-color); }
-        button { border-radius: inherit; &:focus-visible { outline-offset: -2px; } }
-        button:first-child {
+        > button { border-radius: inherit; &:focus-visible { outline-offset: -2px; } }
+        > button:first-child {
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -72,19 +72,24 @@
             height: 42px;
             padding-inline: 14px;
             font-size: 14px;
-            span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.45; }
+            > span { line-height: 1.45; }
         }
-        .archiveAction {
+        .action {
             display: grid;
             place-items: center;
             width: 32px;
             height: 32px;
             border-radius: 10px;
             opacity: .75;
-            &:hover { background: var(--item-hover-color); opacity: 1; }
+            &:hover, &[aria-expanded='true'] { background: var(--item-hover-color); opacity: 1; }
         }
         @media (hover: hover) and (pointer: fine) {
-            &:not(:hover):not(:focus-within) .archiveAction { opacity: 0; pointer-events: none; }
+            &:not(:hover):not(:focus-within):not(:has(> [aria-expanded='true'])) .action {
+                width: 0;
+                overflow: hidden;
+                opacity: 0;
+                pointer-events: none;
+            }
         }
     }
     i {

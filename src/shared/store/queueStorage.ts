@@ -72,7 +72,6 @@ export async function saveQueue(session: string, change: Partial<SavedQueue> & {
     });
 }
 
-const queueLock = (session: string) => `omp:queue:${session}`;
 const localLocks = new Map<string, Promise<void>>();
 const editReservations = new Set<string>();
 
@@ -93,24 +92,31 @@ export function queueEditReserved(session: string) {
     return editReservations.has(session);
 }
 
-export async function lockQueue<T>(session: string, work: () => Promise<T>): Promise<T> {
-    if (navigator.locks) return await navigator.locks.request(queueLock(session), work);
-    const previous = localLocks.get(session) ?? Promise.resolve();
+async function withLock<T>(key: string, work: () => Promise<T>): Promise<T> {
+    if (navigator.locks) return navigator.locks.request(key, work);
+    const previous = localLocks.get(key);
     let release!: () => void;
     const current = new Promise<void>(resolve => { release = resolve; });
-    localLocks.set(session, current);
-    await previous;
+    localLocks.set(key, current);
+    if (previous) await previous;
     try {
         return await work();
     } finally {
         release();
-        if (localLocks.get(session) === current) localLocks.delete(session);
+        if (localLocks.get(key) === current) localLocks.delete(key);
     }
 }
 
-// All tabs receive agent_end. Do not queue another compact behind the tab
-// already performing it, or run one in the middle of a queue edit.
-export async function tryLockQueue(session: string, work: () => Promise<void>) {
-    if (!navigator.locks) return work();
-    await navigator.locks.request(queueLock(session), { ifAvailable: true }, lock => lock ? work() : undefined);
+export function lockQueue<T>(session: string, work: () => Promise<T>) {
+    return withLock(`omp:queue:${session}`, work);
+}
+
+// Compaction excludes other consumers, not writers. Consumers may briefly
+// take the queue lock to claim a prompt, never the other way round.
+export async function lockDelivery(session: string, work: () => Promise<void>, ifAvailable = false) {
+    const key = `omp:delivery:${session}`;
+    if (!ifAvailable) return withLock(key, work);
+    if (navigator.locks) {
+        await navigator.locks.request(key, { ifAvailable: true }, lock => lock ? work() : undefined);
+    } else if (!localLocks.has(key)) await withLock(key, work);
 }

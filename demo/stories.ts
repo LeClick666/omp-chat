@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { ChatMessage } from '@/shared/store/streaming.store';
 import type { TodoPhase } from '@/shared/services/omp';
+import { displayChatTitle, type ChatTitleOverride } from '@/shared/utils/chatTitle';
 import dawn from './dawn.webp';
 import dusk from './dusk.webp';
 import sunset from './sunset.webp';
@@ -42,6 +43,7 @@ export function taskPhases(done: number): TodoPhase[] {
 type Thread = {
     id: number;
     title: string;
+    originalTitle: string;
     messages: ChatMessage[];
     draft: string;
     files: File[];
@@ -50,7 +52,7 @@ type Thread = {
 };
 
 function thread(title: string, messages: ChatMessage[] = []): Thread {
-    return { id: ++sequence, title, messages, draft: '', files: [], busy: false };
+    return { id: ++sequence, title, originalTitle: title, messages, draft: '', files: [], busy: false };
 }
 
 const examples = [
@@ -70,6 +72,7 @@ type Demo = {
     threads: Thread[];
     active: number;
     select: (id?: number) => void;
+    rename: (id: number, changes: ChatTitleOverride | null) => boolean;
     edit: (changes: Partial<Pick<Thread, 'draft' | 'files'>>) => void;
     send: (suggestion?: string) => void;
 };
@@ -90,6 +93,11 @@ export const useDemo = create<Demo>((set, get) => {
             const empty = thread('Новый чат');
             set({ active: empty.id, threads: [empty, ...threads] });
         },
+        rename(id, changes) {
+            const { originalTitle } = get().threads.find(t => t.id === id)!;
+            patch(id, { title: displayChatTitle(originalTitle, changes) });
+            return true;
+        },
         edit(changes) { patch(get().active, changes); },
         send(suggestion) {
             const { active, threads } = get();
@@ -102,8 +110,8 @@ export const useDemo = create<Demo>((set, get) => {
             if (answer.urls) picture++;
             const next: Thread = {
                 ...current, messages, draft: '', files: [], busy: true, progress: answer.tasks ? 0 : undefined,
-                title: current.messages.length ? current.title : text.slice(0, 60) || 'Изображение',
             };
+            if (!current.messages.length) next.originalTitle = next.title = text.slice(0, 60) || 'Изображение';
             set({ threads: [next, ...threads.filter(t => t.id !== active)] });
             if (answer.tasks) {
                 for (let i = 1; i < steps.length; i++) window.setTimeout(() => patch(active, { progress: i }), i * 1000);

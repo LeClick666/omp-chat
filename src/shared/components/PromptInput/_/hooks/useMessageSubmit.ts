@@ -15,15 +15,15 @@ function readImage(file: File): Promise<ImageBlock> {
 }
 
 export function useMessageSubmit() {
-    const [reading, setReading] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
     const store = useChatPanelStoreApi();
-    const pending = useChatPanelStore(s => s.pending);
+    const pending = useChatPanelStore(s => s.pending && !s.manualCompact);
     const submit = async (value: string, files: File[]) => {
-        if (reading || pending) return false;
+        if (submitting || pending) return false;
         const { send, revision, queueEdit } = store.getState();
-        if (!files.length) return send(value.trim(), []);
-        setReading(true);
+        setSubmitting(true);
         try {
+            if (!files.length) return await send(value.trim(), []);
             const images = await Promise.all(files.map(readImage));
             const current = store.getState();
             if (current.revision !== revision || current.queueEdit?.token !== queueEdit?.token) return false;
@@ -32,8 +32,8 @@ export function useMessageSubmit() {
             if (store.getState().revision === revision) store.setState({ error: 'Не удалось прочитать изображение.' });
             return false;
         } finally {
-            setReading(false);
+            setSubmitting(false);
         }
     };
-    return { submit, pending: reading || pending };
+    return { submit, pending: submitting || pending };
 }

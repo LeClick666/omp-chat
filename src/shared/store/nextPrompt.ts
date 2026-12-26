@@ -30,7 +30,6 @@ export function canStartPrompt(state?: AgentState) {
 }
 
 type Send = (command: { type: string; [key: string]: unknown }) => Promise<unknown>;
-type Prepare = () => Promise<boolean>;
 
 export async function applyChoice(choice: PromptChoice, send: Send) {
     // OMP Web does not forward thinkingLevel on set_model. Changing the model
@@ -43,13 +42,12 @@ export async function applyChoice(choice: PromptChoice, send: Send) {
 // local cursor so compaction and edits can run before the next turn.
 export async function deliverNext(
     next: NextPrompt, state: AgentState | undefined, send: Send, checkpoint: (index: number) => Promise<void>,
-    edit?: QueueEdit | null, prepare?: Prepare,
+    edit?: QueueEdit | null,
 ): Promise<NextPrompt | null | undefined> {
     // An open editor owns the first queued prompt. Do not start a stale
     // snapshot while the user is replacing that prompt.
     if (edit || !next.items.length || next.error || !canStartPrompt(state)) return;
     try {
-        if (prepare && !await prepare()) return;
         await applyChoice(next, send);
         const item = next.items[0];
         if (item.imagesDropped) throw new Error('Прикрепите изображение заново через редактор.');

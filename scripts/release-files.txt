@@ -30,6 +30,7 @@ public/favicon.svg
 public/icon.png
 public/notification-worker.js
 scripts/backend.mjs
+scripts/emojiIndex.ts
 scripts/install.mjs
 scripts/install.ps1
 scripts/launch.mjs
@@ -50,6 +51,8 @@ src/shared/components/Aside/_/components/AccountLimits/index.tsx
 src/shared/components/Aside/_/components/AccountLimits/quotas.ts
 src/shared/components/Aside/_/components/Chats/Archive.module.scss
 src/shared/components/Aside/_/components/Chats/Archive.tsx
+src/shared/components/Aside/_/components/Chats/ChatEditor.module.scss
+src/shared/components/Aside/_/components/Chats/ChatEditor.tsx
 src/shared/components/Aside/_/components/Chats/Chats.module.scss
 src/shared/components/Aside/_/components/Chats/activity.ts
 src/shared/components/Aside/_/components/Chats/index.tsx
@@ -142,6 +145,7 @@ src/shared/icons/IconFolder.tsx
 src/shared/icons/IconImage.tsx
 src/shared/icons/IconLock.tsx
 src/shared/icons/IconPanelRight.tsx
+src/shared/icons/IconPencil.tsx
 src/shared/icons/IconPin.tsx
 src/shared/icons/IconSearch.tsx
 src/shared/icons/IconSettings.tsx
@@ -246,8 +250,10 @@ src/shared/store/auth.store.ts
 src/shared/store/points.store.ts
 src/shared/types/models.ts
 src/shared/utils/chatActivity.ts
+src/shared/utils/chatTitle.ts
 tests/autoCompact.test.ts
 tests/chatActivity.test.ts
+tests/chatTitle.test.ts
 tests/messageMeta.test.ts
 tests/modelCatalog.test.ts
 tests/nextPrompt.test.ts

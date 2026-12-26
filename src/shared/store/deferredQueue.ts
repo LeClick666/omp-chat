@@ -2,11 +2,10 @@ import { subscribeEvents } from '@/shared/hooks/useAskSSE';
 import { agent, errorText, request, type AgentState } from '@/shared/services/omp';
 import { shouldCompact } from './autoCompact';
 import { useUIStore } from './ui.store';
-import { deliverNext, type NextPrompt } from './nextPrompt';
-import { deferredSessions, lockQueue, queueEditReserved, savedQueue, saveQueue } from './queueStorage';
+import { canStartPrompt, deliverNext, type NextPrompt } from './nextPrompt';
+import { deferredSessions, lockDelivery, lockQueue, queueEditReserved, savedQueue, saveQueue } from './queueStorage';
 
-// A server follow_up may start before agent_end reaches the browser. Only when
-// a user changes the next turn, keep that queue here until the agent is idle.
+// Keep prompt bodies and attachments in IndexedDB, not in cross-tab events.
 type Change = { id: string; waiting: boolean; delivering?: boolean };
 const channel = new BroadcastChannel('omp:queue-changes');
 const observers = new Set<(change: Change) => void>();
@@ -33,23 +32,16 @@ export async function readAgent(id: string, signal?: AbortSignal) {
     return state;
 }
 
-// A queued turn can be held locally while the current answer settles. Compact
-// before handing its first prompt to OMP, then let the compaction-end event
-// re-enter the queue check.
-async function prepareNextPrompt(id: string, state: AgentState | undefined, onCompactStart: () => void) {
-    if (!shouldCompact(state, useUIStore.getState().autoCompact, true)) return true;
-    try {
+async function inspectTurn(id: string, allowCompact: boolean) {
+    const state = await readAgent(id);
+    if (allowCompact && canStartPrompt(state) && shouldCompact(state, useUIStore.getState().autoCompact, true)) {
         const { data } = await agent<{ subagents: { id: string }[] }>(id, { type: 'get_subagents' });
-        if (data.subagents.length) return true;
-        const fresh = await readAgent(id);
-        if (!shouldCompact(fresh, useUIStore.getState().autoCompact, true)) return true;
-        onCompactStart();
-        await agent(id, { type: 'compact' });
-        return false;
-    } catch (error) {
-        console.warn('OMP: не удалось выполнить автокомпакт перед очередью', errorText(error));
-        return true;
+        if (!data.subagents.length) {
+            const fresh = await readAgent(id);
+            return { state: fresh, compact: shouldCompact(fresh, useUIStore.getState().autoCompact, true) };
+        }
     }
+    return { state, compact: false };
 }
 
 export async function discardQueue(id: string) {
@@ -61,48 +53,53 @@ export async function discardQueue(id: string) {
 // SSE connection with the sidebar, including after reload and across tabs.
 export function bindDeferredQueues() {
     const watched = new Map<string, () => void>();
-    const compacting = new Set<string>();
     let closed = false;
     const warn = (error: unknown) => console.warn('OMP: отложенная очередь недоступна', errorText(error));
     function stop(id: string) {
         watched.get(id)?.();
         watched.delete(id);
     }
-    function check(id: string) {
-        void lockQueue(id, async () => {
-            if (closed || queueEditReserved(id)) return;
+    async function advance(id: string, allowCompact: boolean) {
+        if (closed || !watched.has(id) || queueEditReserved(id)) return;
+        const { state, compact } = await inspectTurn(id, allowCompact);
+        if (!canStartPrompt(state)) return;
+        const shouldRunCompact = await lockQueue(id, async () => {
             const saved = await savedQueue(id);
-            if (queueEditReserved(id) || saved.edit) return;
+            if (closed || queueEditReserved(id) || saved.edit) return;
             const { next } = saved;
             if (!next?.items.length || next.error) return stop(id);
-            if (!watched.has(id)) {
-                watched.set(id, subscribeEvents({ kind: 'session', sessionId: id }, event => {
-                    if (event.type === 'manual_compaction_end' || event.type === 'auto_compaction_end' ||
-                        event.type === 'manual_compaction_error' || event.type === 'auto_compaction_error') compacting.delete(id);
-                    if (event.type === 'connected' || event.type === 'session_settled' || event.type === 'prompt_result' ||
-                        (event.type === 'agent_end' && event.isTerminal !== false) || event.type === 'manual_compaction_end' ||
-                        event.type === 'auto_compaction_end' || event.type === 'manual_compaction_error' ||
-                        event.type === 'auto_compaction_error' || event.type === 'bash_execution_end') check(id);
-                }, warn));
-            }
-            const state = await readAgent(id);
-            if (closed || queueEditReserved(id)) return;
+            if (compact) return true;
             const result = await deliverNext(next, state, command => agent(id, command), async sending => {
                 if (!sending) queueUpdated(id, next, true);
                 await saveQueue(id, { sending });
-            }, saved.edit, async () => {
-                if (closed || queueEditReserved(id) || compacting.has(id)) return false;
-                const ready = await prepareNextPrompt(id, state, () => compacting.add(id));
-                if (ready) compacting.delete(id);
-                return ready;
-            });
+            }, saved.edit);
             if (result === undefined) return;
             try {
                 await saveQueue(id, { next: result });
             } finally {
                 queueUpdated(id, result);
             }
-        }).catch(warn);
+        });
+        if (!shouldRunCompact || closed || queueEditReserved(id)) return;
+        // Hold only the delivery lock during the long request. Never write
+        // the pre-compact snapshot back over prompts appended in the meantime.
+        try {
+            await agent(id, { type: 'compact' });
+        } catch (error) {
+            console.warn('OMP: не удалось выполнить автокомпакт перед очередью', errorText(error));
+        }
+        await advance(id, false);
+    }
+    function check(id: string) {
+        if (!watched.has(id)) {
+            watched.set(id, subscribeEvents({ kind: 'session', sessionId: id }, event => {
+                if (event.type === 'connected' || event.type === 'session_settled' || event.type === 'prompt_result' ||
+                    (event.type === 'agent_end' && event.isTerminal !== false) || event.type === 'manual_compaction_end' ||
+                    event.type === 'auto_compaction_end' || event.type === 'manual_compaction_error' ||
+                    event.type === 'auto_compaction_error' || event.type === 'bash_execution_end') check(id);
+            }, warn));
+        }
+        void lockDelivery(id, () => advance(id, true)).catch(warn);
     }
     const unbind = observeQueue(({ id, waiting, delivering }) => {
         if (!waiting) stop(id);
@@ -112,13 +109,11 @@ export function bindDeferredQueues() {
         for (const id of ids) {
             if (closed) return;
             const saved = await savedQueue(id);
-            if (saved.next?.items.length && !saved.next.error) queueUpdated(id, saved.next);
-            check(id);
+            if (!closed && saved.next?.items.length && !saved.next.error) queueUpdated(id, saved.next);
         }
     }, warn);
     return () => {
         closed = true;
-        compacting.clear();
         unbind();
         for (const id of watched.keys()) stop(id);
     };

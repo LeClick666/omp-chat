@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { useModalStore } from '@/shared/store/modal.store';
 import { useChatStore } from '@/shared/store/chat.store';
 import { discardDraft } from '@/shared/hooks/usePromptDraft';
-import { useChatsStore } from '@/shared/store/chats.store';
+import { saveChatTitle, useChatsStore } from '@/shared/store/chats.store';
 import { navigateToChat } from '@/shared/utils/navigation';
 import { errorText, request } from '@/shared/services/omp';
 import { IconClose } from '@/shared/icons/IconClose';
@@ -19,7 +19,7 @@ export function ModalDeleteChat({ chatTitle, chatId }: { chatTitle: string; chat
         discardDraft(chatId);
         if (useChatStore.getState().chatId === chatId) navigateToChat(null);
         close();
-        void request(`sessions/${encodeURIComponent(chatId)}`, 'DELETE').catch(error => {
+        void request(`sessions/${encodeURIComponent(chatId)}`, 'DELETE').then(() => saveChatTitle(chatId, null), error => {
             if (removed) useChatsStore.getState().restoreChat(removed);
             useChatsStore.setState({ error: `Не удалось удалить чат: ${errorText(error)}` });
         });

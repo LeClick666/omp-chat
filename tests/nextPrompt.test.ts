@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { AgentState, Model, Models } from '../src/shared/services/omp';
 import { deliverNext, selectNext, type NextPrompt } from '../src/shared/store/nextPrompt';
+import { lockDelivery, lockQueue } from '../src/shared/store/queueStorage';
 
 const active = { provider: 'one', modelId: 'fast' };
 const target = { provider: 'two', modelId: 'fast' };
@@ -39,20 +40,33 @@ test('an active edit blocks a stale first prompt and the saved replacement becom
     expect(tail).toEqual({ items: [{ message: 'B' }, { message: 'C' }] });
     expect(sent).toEqual(['new first']);
 });
-test('prepares context before sending the first queued prompt', async () => {
-    const events: string[] = [];
-    const result = await deliverNext({ ...staged, items: [{ message: 'first' }] }, idle,
-        async command => { events.push(command.type); }, async () => { events.push('checkpoint'); },
-        null, async () => { events.push('prepare'); return true; });
-    expect(result).toBeNull();
-    expect(events).toEqual(['prepare', 'set_model', 'set_thinking_level', 'checkpoint', 'prompt']);
-});
-test('waits for compaction before sending a queued prompt', async () => {
-    const commands: string[] = [];
-    const result = await deliverNext(staged, idle, async command => { commands.push(command.type); },
-        async () => { commands.push('checkpoint'); }, null, async () => false);
-    expect(result).toBeUndefined();
-    expect(commands).toEqual([]);
+
+test('a fourth prompt can be saved during compaction but delivery stays serialized', async () => {
+    const id = 'compact-while-queueing';
+    const started = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    const sent: string[] = [];
+    let queue: NextPrompt | null = { items: [{ message: 'A' }, { message: 'B' }, { message: 'C' }] };
+    const compact = lockDelivery(id, async () => {
+        started.resolve();
+        await finish.promise;
+    });
+    await started.promise;
+    const delivery = lockDelivery(id, () => lockQueue(id, async () => {
+        queue = await deliverNext(queue!, idle, async command => {
+            if (command.type === 'prompt') sent.push(String(command.message));
+        }, async () => {}) ?? null;
+    }));
+    try {
+        await lockQueue(id, async () => { queue!.items.push({ message: 'D' }); });
+        expect(sent).toEqual([]);
+        expect(queue.items.map(item => item.message)).toEqual(['A', 'B', 'C', 'D']);
+    } finally {
+        finish.resolve();
+        await Promise.all([compact, delivery]);
+    }
+    expect(sent).toEqual(['A']);
+    expect(queue).toEqual({ items: [{ message: 'B' }, { message: 'C' }, { message: 'D' }] });
 });
 
 test('no model or effort command during tool gaps, streaming, compaction, shell execution, steer or native queue drain', async () => {

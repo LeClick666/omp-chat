@@ -1,6 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import { useChatStore } from '../store/chat.store';
-import { useChatsStore } from '../store/chats.store';
+import { syncChatTitles, useChatsStore } from '../store/chats.store';
 import { subscribeEvents } from './useAskSSE';
 import { activeSessionIds } from '@/shared/utils/chatActivity';
 
@@ -46,11 +46,13 @@ export function useChatRouting() {
         }, error => useChatsStore.setState({ error }));
         window.addEventListener('popstate', syncChatFromUrl);
         window.addEventListener('focus', fetchChats);
+        window.addEventListener('storage', syncChatTitles);
         return () => {
             disconnect();
             clearTimeout(timer);
             window.removeEventListener('popstate', syncChatFromUrl);
             window.removeEventListener('focus', fetchChats);
+            window.removeEventListener('storage', syncChatTitles);
             void open(null);
         };
     }, []);

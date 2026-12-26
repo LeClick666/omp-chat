@@ -1,6 +1,8 @@
 import { render } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ArchiveButton, ArchiveLink, useChatArchive } from '@/shared/components/Aside/_/components/Chats/Archive';
+import { ChatEditButton } from '@/shared/components/Aside/_/components/Chats/ChatEditor';
+import { ChatTitle } from '@/shared/components/ChatTitle';
 import { Activity } from '@/shared/components/Chat/_/components/Activity';
 import { Message } from '@/shared/components/Chat/_/components/Message';
 import { TaskBoard } from '@/shared/components/Chat/_/components/TaskBoard';
@@ -43,7 +45,7 @@ function showSettings() {
 function Sidebar() {
     const [query, setQuery] = useState('');
     const { isMobile, isSidebarVisible, setSidebarVisible, toggleSidebar } = useUIStore();
-    const { threads, active, select } = useDemo();
+    const { threads, active, select, rename } = useDemo();
     const archive = useChatArchive(threads, query, setQuery);
     const open = (id?: number) => {
         select(id);
@@ -68,9 +70,12 @@ function Sidebar() {
                 <nav aria-label={archive.open ? 'Архив чатов' : 'Чаты'} className={styles.list}>
                     {archive.visible.map(t => <div key={t.id} className={styles.row}>
                         <button onClick={() => open(t.id)} aria-current={t.id === active ? 'page' : undefined}>
-                            <span>{t.title}</span>{t.busy && <i aria-label="Идёт работа" />}
+                            <ChatTitle title={t.title} />{t.busy && <i aria-label="Идёт работа" />}
                         </button>
-                        {!!t.messages.length && <ArchiveButton archive={archive} chat={t} className={styles.archiveAction} />}
+                        {!!t.messages.length && <>
+                            <ChatEditButton chat={t} save={changes => rename(t.id, changes)} className={styles.action} />
+                            <ArchiveButton archive={archive} chat={t} className={styles.action} />
+                        </>}
                     </div>)}
                     {!archive.visible.length && <p>Чаты не найдены</p>}
                 </nav>

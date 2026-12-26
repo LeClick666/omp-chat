@@ -96,16 +96,21 @@
         color: var(--text-second-color);
     }
 
-    @container (max-width: 244px) {
-        &:hover time, &:focus-within time { display: none; }
+    @container (max-width: 276px) {
+        &:is(:hover, :focus-within, :has(> [aria-expanded='true'])) time { display: none; }
         @media (hover: none), (pointer: coarse) { time { display: none; } }
     }
 
+    @container (max-width: 218px) {
+        a { padding-inline: 8px; gap: 4px; }
+        .action { width: 28px; }
+    }
+
     @media (hover: hover) and (pointer: fine) {
-        &:not(:hover):not(:focus-within) {
+        &:not(:hover):not(:focus-within):not(:has(> [aria-expanded='true'])) {
             .action:not([aria-pressed='true']) { opacity: 0; pointer-events: none; }
             // Keep the pin in place when the trash button appears beside it.
-            &:not([data-pinned]) .action, .archiveAction { width: 0; overflow: hidden; }
+            &:not([data-pinned]) .action, .transient { width: 0; overflow: hidden; }
         }
     }
 }
@@ -119,7 +124,7 @@
     opacity: .72;
     border-radius: 10px;
     &[aria-pressed='true'] { opacity: .9; }
-    &:hover, &:focus-visible { opacity: 1; background: var(--item-hover-color); }
+    &:hover, &:focus-visible, &[aria-expanded='true'] { opacity: 1; background: var(--item-hover-color); }
     &:disabled { opacity: .45; }
 }
 

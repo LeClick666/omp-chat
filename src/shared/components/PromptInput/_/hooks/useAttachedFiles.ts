@@ -26,7 +26,8 @@ export function useAttachedFiles(edit: QueueEdit | null, root: RefObject<HTMLEle
     const fileInput = useRef<HTMLInputElement>(null);
 
     const addFiles = useCallback((list: FileList) => {
-        if (store.getState().pending) return;
+        const { pending, manualCompact } = store.getState();
+        if (pending && !manualCompact) return;
         const valid = Array.from(list).filter(file => imageTypes.includes(file.type) && file.size <= 5 * 1024 * 1024);
         if (valid.length !== list.length) {
             store.setState({ error: 'Можно прикрепить изображения JPEG, PNG, GIF и WebP размером до 5 МБ каждое.' });
@@ -42,7 +43,8 @@ export function useAttachedFiles(edit: QueueEdit | null, root: RefObject<HTMLEle
         const drag = (event: DragEvent) => {
             if (!inside(event) || !event.dataTransfer?.types.includes('Files')) return;
             event.preventDefault();
-            if (!store.getState().pending) setDragging(true);
+            const { pending, manualCompact } = store.getState();
+            if (!pending || manualCompact) setDragging(true);
         };
         const leave = (event: DragEvent) => {
             if (!inside(event) || !event.relatedTarget) setDragging(false);

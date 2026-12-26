@@ -4,7 +4,7 @@ import { agent, errorText, request, workspace, type AgentState, type ImageBlock,
 import { useUIStore } from './ui.store';
 import { useAskStore } from './ask.store';
 import { shouldCompact } from './autoCompact';
-import { savedQueue, tryLockQueue } from './queueStorage';
+import { lockDelivery, savedQueue } from './queueStorage';
 import { useChatsStore } from './chats.store';
 import { toChatMessage, type ChatMessage } from './streaming.store';
 import { selectNext, type PromptChoice } from './nextPrompt';
@@ -179,7 +179,7 @@ export function createChatStore() {
         };
         if (blocked()) return;
         try {
-            await tryLockQueue(id, async () => {
+            await lockDelivery(id, async () => {
                 const { state } = await request<{ state?: AgentState }>(
                     `agent/${encodeURIComponent(id)}?systemPrompt=0`, 'GET', undefined, signal);
                 if (blocked() || !shouldCompact(state, useUIStore.getState().autoCompact)) return;
@@ -188,7 +188,7 @@ export function createChatStore() {
                 const { data } = await agent<{ subagents: { id: string }[] }>(id, { type: 'get_subagents' }, signal);
                 if (data.subagents.length || blocked() || !shouldCompact(state, useUIStore.getState().autoCompact)) return;
                 await runCompact(id);
-            });
+            }, true);
         } catch (error) {
             if (!signal?.aborted) console.warn('OMP: не удалось проверить автокомпакт', errorText(error));
         }
@@ -247,10 +247,12 @@ export function createChatStore() {
             stream = watchSession(chatId, publish, refresh);
         },
         async send(text, images) {
-            const { chatId, pending, loading, queueLoading, running, queue, queueEdit, connectionError, model, tools, thinkingLevel, revision } = get();
-            if (pending || loading || queueLoading || connectionError || (!text && !images.length)) return false;
+            const { chatId, pending, loading, queueLoading, running, compacting, manualCompact, queue, queueEdit, connectionError, model, tools, thinkingLevel, revision } = get();
+            const duringCompaction = compacting || manualCompact;
+            if ((pending && !manualCompact) || loading || queueLoading || connectionError || (!text && !images.length)) return false;
             if (queueEdit) return editQueue({ token: queueEdit.token, replacement: { message: text, images } });
-            set({ pending: true, compactNotice: null, error: null });
+            // A manual compact owns pending until its own request completes.
+            if (!manualCompact) set({ pending: true, compactNotice: null, error: null });
             try {
                 let id = chatId;
                 if (!id) {
@@ -265,7 +267,7 @@ export function createChatStore() {
                 }
                 const before = get().messages.length;
                 if (stream) {
-                    if (!await stream.send(text, images, running || !!queue.length)) return true;
+                    if (!await stream.send(text, images, duringCompaction || running || !!queue.length)) return true;
                 } else await agent(id, { type: 'prompt', message: text, images: images.length ? images : undefined });
                 if (revision !== get().revision) return true;
                 if (!chatId) history.pushState(null, '', `/c/${encodeURIComponent(id)}`);
@@ -285,14 +287,18 @@ export function createChatStore() {
                 if (revision === get().revision) set({ error: errorText(error) });
                 return false;
             } finally {
-                if (revision === get().revision) set({ pending: false });
+                if (!manualCompact && revision === get().revision) set({ pending: false });
             }
         },
         checkAutoCompact,
         async compact() {
-            const { chatId, pending, loading, queueLoading, connectionError, running, messages, queue, queueEdit } = get();
-            if (!chatId || pending || loading || queueLoading || connectionError || running || !messages.length || queue.length || queueEdit) return;
-            await runCompact(chatId);
+            const id = get().chatId;
+            if (!id) return;
+            await lockDelivery(id, async () => {
+                const { chatId, pending, loading, queueLoading, connectionError, running, messages, queue, queueEdit } = get();
+                if (chatId !== id || pending || loading || queueLoading || connectionError || running || !messages.length || queue.length || queueEdit) return;
+                await runCompact(id);
+            });
         },
         editQueued: index => editQueue({ index, queue: get().queue }),
         cancelEdit: async () => {

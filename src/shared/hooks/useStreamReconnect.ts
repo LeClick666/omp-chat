@@ -66,7 +66,6 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
     let queueVersion = 0;
     let queue: string[] = [];
     let changingQueue = false;
-    let queueRestored = false;
     let delivering = false;
     let storageAvailable = true;
     let next: NextPrompt | null = null;
@@ -135,36 +134,30 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
         if (!changingQueue && !delivering) publish({ queue: visibleQueue(queue) });
     }
 
-    async function restoreQueue(refreshNative = false) {
+    async function restoreQueue(initial = false) {
         try {
+            if (initial) await readState(latest);
             await lockQueue(id, async () => {
                 if (signal.aborted) return;
                 const saved = await savedQueue(id);
-                if (refreshNative) await readState(latest);
                 if (signal.aborted) return;
                 next = saved.next;
                 delivering = false;
                 const change: Partial<Transcript> = { queue: visibleQueue(queue), queueEdit: saved.edit, next };
-                if (!queueRestored) {
-                    queueRestored = true;
-                    change.queueLoading = false;
-                }
+                if (initial) change.queueLoading = false;
                 publish(change);
             });
         } catch (error) {
             storageAvailable = false;
             console.warn('Не удалось открыть сохранённую очередь', errorText(error));
-            if (!signal.aborted && !queueRestored) {
-                queueRestored = true;
-                publish({ queueLoading: false });
-            }
+            if (!signal.aborted && initial) publish({ queueLoading: false });
         }
     }
 
     const unbindQueue = observeQueue(change => {
         if (change.id !== id || changingQueue) return;
         if (change.delivering) delivering = true;
-        else void restoreQueue(true);
+        else void restoreQueue();
     });
     restoreQueue(true);
 
@@ -207,18 +200,18 @@ export function watchSession(id: string, publish: (state: Partial<Transcript>) =
             // Keep queued turns in our durable queue so context compaction can
             // run between the current answer and the next prompt. OMP's native
             // follow-up queue would start too early for that decision.
-            const staged = saved?.next ?? (followUp || queue.length ? { items: [] } : null);
+            const staged = saved?.next;
             const item = { message, images: images.length ? images : undefined };
-            if (staged) {
-                const state = followUp || staged.items.length || queue.length ? await readAgent(id) : undefined;
-                if (followUp || staged.items.length || queue.length || !canStartPrompt(state)) {
-                    staged.items.push(item);
-                    await saveQueue(id, { next: staged });
-                    queueUpdated(id, staged);
-                    return false;
-                }
-                await applyChoice(staged, body => agent(id, body));
+            // A local append needs no RPC. OMP may not answer a state request
+            // until compact finishes; the delivery worker checks readiness.
+            if (followUp || queue.length || staged?.items.length || (staged && !canStartPrompt(await readAgent(id)))) {
+                const updated = staged ?? { items: [] };
+                updated.items.push(item);
+                await saveQueue(id, { next: updated });
+                queueUpdated(id, updated);
+                return false;
             }
+            if (staged) await applyChoice(staged, body => agent(id, body));
             await agent(id, { type: 'prompt', ...item });
             if (staged) {
                 await saveQueue(id, { next: null });

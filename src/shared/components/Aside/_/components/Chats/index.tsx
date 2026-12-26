@@ -6,7 +6,7 @@ import { useChatCompletions } from '@/shared/hooks/useChatCompletions';
 import { useCompletionStore } from '@/shared/store/completion.store';
 import { useChatStore } from '@/shared/store/chat.store';
 import { useAskStore } from '@/shared/store/ask.store';
-import { useChatsStore, type ChatListItem } from '@/shared/store/chats.store';
+import { saveChatTitle, useChatsStore, type ChatListItem } from '@/shared/store/chats.store';
 import { beginChatDrag, endChatDrag, setChatDragData, useChatDragStore } from '@/shared/store/chatLayout.store';
 import { useUIStore } from '@/shared/store/ui.store';
 import { navigateToChat } from '@/shared/utils/navigation';
@@ -19,6 +19,7 @@ import { IconTrash } from '@/shared/icons/IconTrash';
 import { isChatWorking } from '@/shared/utils/chatActivity';
 import { activityLabel } from './activity';
 import { ArchiveButton, type ArchiveView } from './Archive';
+import { ChatEditButton } from './ChatEditor';
 import styles from './Chats.module.scss';
 
 const exactTime = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeStyle: 'medium' });
@@ -142,7 +143,9 @@ export const Chats = ({ archive }: { archive: ArchiveView<ChatListItem> }) => {
                             <ChatTitle title={chat.title} className={styles.title} />
                             <ChatStatus chat={chat} running={working} />
                         </a>
-                        <ArchiveButton archive={archive} chat={chat} className={`${styles.action} ${styles.archiveAction}`} />
+                        <ChatEditButton chat={chat} save={changes => saveChatTitle(chat.id, changes)}
+                            className={`${styles.action} ${styles.transient}`} />
+                        <ArchiveButton archive={archive} chat={chat} className={`${styles.action} ${styles.transient}`} />
                         <PinButton chat={chat} />
                         {!chat.loaded && !working && (
                             <button className={styles.action} aria-label={`Удалить чат: ${chat.title}`}

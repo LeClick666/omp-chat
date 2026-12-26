@@ -1,11 +1,13 @@
 import { create } from 'zustand';
 import { errorText, request, workspace, type Session, type RunningSession } from '@/shared/services/omp';
 import { activeSessionIds } from '@/shared/utils/chatActivity';
+import { displayChatTitle, type ChatTitleOverride } from '@/shared/utils/chatTitle';
 
 export type ChatListItem = {
     id: string;
     cwd: string;
     projectRoot?: string;
+    originalTitle: string;
     title: string;
     loaded: boolean;
     lastActivity: number | null;
@@ -55,6 +57,50 @@ export function workspaceFolders(chats: ChatListItem[], projects: Project[] | nu
     return Array.from(folders.values());
 }
 
+const titlesKey = 'omp:chatTitles';
+
+function readChatTitles() {
+    const titles = new Map<string, ChatTitleOverride>();
+    try {
+        const saved = JSON.parse(localStorage.getItem(titlesKey) ?? '{}');
+        for (const [id, value] of Object.entries<ChatTitleOverride>(saved)) {
+            if (value && (value.name === undefined || typeof value.name === 'string') &&
+                (value.icon === undefined || typeof value.icon === 'string')) titles.set(id, value);
+        }
+    } catch { /* Local storage may be unavailable. */ }
+    return titles;
+}
+
+let localTitles = readChatTitles();
+
+function applyChatTitles(titles: Map<string, ChatTitleOverride>) {
+    localTitles = titles;
+    useChatsStore.setState(({ chats }) => ({
+        chats: chats.map(chat => {
+            const title = displayChatTitle(chat.originalTitle, titles.get(chat.id));
+            return title === chat.title ? chat : { ...chat, title };
+        }),
+    }));
+}
+
+export function syncChatTitles(event: StorageEvent) {
+    if (event.key === titlesKey || event.key === null) applyChatTitles(readChatTitles());
+}
+
+export function saveChatTitle(id: string, changes: ChatTitleOverride | null) {
+    const titles = readChatTitles();
+    if (changes) titles.set(id, changes);
+    else if (!titles.delete(id) && !localTitles.has(id)) return true;
+    try {
+        if (titles.size) localStorage.setItem(titlesKey, JSON.stringify(Object.fromEntries(titles)));
+        else localStorage.removeItem(titlesKey);
+    } catch {
+        return false;
+    }
+    applyChatTitles(titles);
+    return true;
+}
+
 function buildList({ sessions, runningSessionIds, runningSessions, pinnedSessionIds }: SessionList) {
     const running = activeSessionIds({ runningSessionIds, runningSessions });
     const pins = new Map(pinnedSessionIds?.map((id, index) => [id, index]));
@@ -64,10 +110,11 @@ function buildList({ sessions, runningSessionIds, runningSessions, pinnedSession
         if (!isLocal(session) || !session.cwd || indexed.has(session.id) || deletedChatIds.has(session.id)) return;
         indexed.add(session.id);
         const timestamp = session.lastMessageAt ?? session.modified ?? session.created;
+        const originalTitle = session.name?.trim() || session.firstMessage?.trim().slice(0, 120) || 'Новый чат';
         chats.push({
             id: session.id, cwd: session.cwd, projectRoot: session.projectRoot, loaded: running.has(session.id),
             pinOrder: pins.get(session.id),
-            title: session.name?.trim() || session.firstMessage?.trim().slice(0, 120) || 'Новый чат',
+            originalTitle, title: displayChatTitle(originalTitle, localTitles.get(session.id)),
             lastActivity: timestamp ? Date.parse(timestamp) : null,
         });
     }
@@ -112,7 +159,9 @@ export const useChatsStore = create<ChatsState>((set, get) => ({
         set(state => {
             if (state.chats.some(chat => chat.id === removed.chat.id)) return state;
             const chats = state.chats.slice();
-            chats.splice(Math.min(removed.index, chats.length), 0, removed.chat);
+            const { chat } = removed;
+            const title = displayChatTitle(chat.originalTitle, localTitles.get(chat.id));
+            chats.splice(Math.min(removed.index, chats.length), 0, { ...chat, title });
             return { chats };
         });
     },

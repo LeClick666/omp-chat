@@ -2,6 +2,7 @@ import type { RefObject } from 'preact';
 import { memo } from 'preact/compat';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { IconClose } from '@/shared/icons/IconClose';
+import { IconPencil } from '@/shared/icons/IconPencil';
 import { ModelSwitcher } from '@/shared/components/ModelSwitcher';
 import { IconImage } from '@/shared/icons/IconImage';
 import { usePromptDraft } from '@/shared/hooks/usePromptDraft';
@@ -23,13 +24,6 @@ import { SubagentPanel } from './_/components/SubagentPanel';
 import { ThinkingSlider } from './_/components/ThinkingSlider';
 import styles from './PromptInput.module.scss';
 
-function Pencil() {
-    return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="m15.5 5.5 3 3m-15 12 4.7-1.2L20 7.5a2.48 2.48 0 0 0-3.5-3.5L4.7 15.8z" />
-    </svg>;
-}
-
 const PromptQueue = memo(function PromptQueue({ pending }: { pending: boolean }) {
     const queue = useChatPanelStore(s => s.queue);
     const edit = useChatPanelStore(s => s.queueEdit);
@@ -46,7 +40,7 @@ const PromptQueue = memo(function PromptQueue({ pending }: { pending: boolean })
     return <section className={styles.queue} aria-label="Очередь сообщений">
         <header aria-live="polite">
             {edit ? <>
-                <strong><Pencil />Редактирование · № {current + 1}</strong>
+                <strong><IconPencil />Редактирование · № {current + 1}</strong>
                 <button type="button" disabled={pending} onClick={cancel} title="Отменить редактирование (Esc)">Отмена</button>
             </> : <>В очереди · {rows.length}<span>{deferred ? 'Новые настройки со следующего запроса' : 'По одному, после ответа'}</span></>}
         </header>
@@ -60,7 +54,7 @@ const PromptQueue = memo(function PromptQueue({ pending }: { pending: boolean })
                         <IconSend />
                     </button>
                     <button type="button" disabled={pending} onClick={() => start(index)}
-                        aria-label={`Редактировать в очереди: ${index + 1}`} title="Редактировать запрос"><Pencil /></button>
+                        aria-label={`Редактировать в очереди: ${index + 1}`} title="Редактировать запрос"><IconPencil /></button>
                     <button type="button" disabled={pending} onClick={() => remove(index)}
                         aria-label={`Убрать из очереди: ${index + 1}`} title="Убрать из очереди"><IconClose size={16} /></button>
                 </>}
@@ -137,8 +131,8 @@ export function PromptInput({ sendOrigin, inputId = 'prompt', multiChat = false 
     const { submit, pending } = useMessageSubmit();
     const compacting = useChatPanelStore(s => s.manualCompact || s.compacting);
     const queueLoading = useChatPanelStore(s => s.queueLoading);
-    const running = useChatPanelStore(s => s.running && !s.compacting);
-    const queueing = useChatPanelStore(s => s.running || !!s.queue.length);
+    const running = useChatPanelStore(s => s.running) && !compacting;
+    const queueing = useChatPanelStore(s => !!s.queue.length) || running || compacting;
     const notReady = useChatPanelStore(s => s.loading || !!s.connectionError);
     const stop = useChatPanelStore(s => s.stop);
     const filled = !!value.trim() || !!files.length;
@@ -193,11 +187,11 @@ export function PromptInput({ sendOrigin, inputId = 'prompt', multiChat = false 
                 <IconImage color="currentColor" /> Отпустите, чтобы прикрепить изображение
             </div></div>}
             <AskPanel />
-            <PromptQueue pending={pending || notReady || queueLoading} />
+            <PromptQueue pending={pending || compacting || notReady || queueLoading} />
             <AttachedFiles files={files} disabled={pending} remove={index => setFiles(files.filter((_, i) => i !== index))} />
             <DraftLinks value={value} />
             <textarea id={inputId} ref={input} className={styles.textarea} rows={1} maxLength={140000}
-                placeholder={compacting ? 'Сжимает контекст…' : queueLoading ? 'Восстанавливаю очередь…' : edit ? 'Enter — сохранить в очереди' : queueing ? 'Enter — добавить в очередь' : 'Спросите что-нибудь…'}
+                placeholder={compacting ? 'Сжимает контекст… Enter — добавить в очередь' : queueLoading ? 'Восстанавливаю очередь…' : edit ? 'Enter — сохранить в очереди' : queueing ? 'Enter — добавить в очередь' : 'Спросите что-нибудь…'}
                 aria-label={edit ? 'Редактирование запроса' : 'Сообщение'} aria-busy={compacting || queueLoading || undefined}
                 value={value} readOnly={inputLock.readOnly}
                 onInput={event => update(event.currentTarget.value)}
@@ -230,7 +224,7 @@ export function PromptInput({ sendOrigin, inputId = 'prompt', multiChat = false 
                     {running && <button className={styles.buttonSend} onClick={stop} disabled={pending}
                         aria-label="Остановить генерацию" title="Остановить генерацию"><IconStop /></button>}
                     {multiChat && <ModelSwitcher compact />}
-                    {(!running || filled) && <button className={`${styles.buttonSend} ${compacting ? styles.compacting : ''}`} onClick={send}
+                    {(!running || filled) && <button className={styles.buttonSend} onClick={send}
                         disabled={disabled} aria-label={sendLabel} title={sendLabel}><IconArrowUp /></button>}
                 </div>
             </div>
