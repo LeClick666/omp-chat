@@ -97,7 +97,7 @@ function CompletionSettings() {
     );
 }
 
-function UpdateDialog({ close }: { close: () => void }) {
+function UpdateDialog({ id, close }: { id: string; close: () => void }) {
     const { release, stage, install, chatsBusy } = useUpdatesStore();
     const activeBusy = useChatStore(activeChatBusy);
     const busy = activeBusy || chatsBusy;
@@ -106,6 +106,14 @@ function UpdateDialog({ close }: { close: () => void }) {
     const cancel = useRef<HTMLButtonElement>(null);
     const notes = useRef<HTMLAnchorElement>(null);
     const approve = useRef<HTMLButtonElement>(null);
+    const beginInstall = async () => {
+        useModalStore.getState().setDismissible(id, false);
+        await install();
+        const current = useUpdatesStore.getState().stage;
+        if (current !== 'installing' && current !== 'restarting') {
+            useModalStore.getState().setDismissible(id, true);
+        }
+    };
     useLayoutEffect(() => {
         const previous = document.activeElement;
         cancel.current?.focus();
@@ -117,7 +125,7 @@ function UpdateDialog({ close }: { close: () => void }) {
 
     if (!release) return null;
     return (
-        <div className={`${styles.modal} ${styles.updateDialog}`} data-swipe-ignore="true" onKeyDown={event => {
+        <div className={`${styles.modal} ${styles.updateDialog}`} data-swipe-ignore="true" aria-busy={pending ? 'true' : 'false'} onKeyDown={event => {
             if (event.key === 'Escape' && !pending) close();
             if (event.key !== 'Tab') return;
             const first = notes.current;
@@ -154,7 +162,7 @@ function UpdateDialog({ close }: { close: () => void }) {
                         {installed ? 'Закрыть' : 'Отмена'}
                     </button>
                     <button ref={approve} type="button" className={`${styles.action} ${styles.primary}`}
-                        disabled={pending || busy} onClick={() => void install()}>
+                        disabled={pending || busy} onClick={() => void beginInstall()}>
                         {stage === 'restartFailed' ? 'Проверить запуск' : stage === 'ready' ? 'Перезагрузить страницу' : 'Установить и перезапустить'}
                     </button>
                 </div>
@@ -167,9 +175,9 @@ export function openUpdateDialog() {
     const { checking, release, stage } = useUpdatesStore.getState();
     if (!managed || !release || checking) return;
     if (stage === 'idle') useUpdatesStore.setState({ stage: 'review' });
-    addModal(({ close }) => <UpdateDialog close={close} />, {
+    addModal(({ id, close }) => <UpdateDialog id={id} close={close} />, {
         label: 'Обновление OMP Chat',
-        dismissible: false,
+        dismissible: true,
         onClose() {
             const { stage } = useUpdatesStore.getState();
             if (stage === 'review' || stage === 'failed') useUpdatesStore.setState({ stage: 'idle' });

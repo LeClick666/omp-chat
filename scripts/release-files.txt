@@ -35,6 +35,8 @@ scripts/install.mjs
 scripts/install.ps1
 scripts/launch.mjs
 scripts/prepare_release.py
+scripts/tray.ps1
+scripts/update-shortcut.ps1
 scripts/release-files.txt
 server/updates.ts
 src/index.tsx

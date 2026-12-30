@@ -2,14 +2,13 @@ import type { ProviderUsage, UsageWindow } from '@/shared/services/omp';
 import { percent, resetAt, resetTime } from '@/shared/utils/usage';
 
 // OMP reports usage, not the available quota. An absent window is not a full account.
-export function averageLeft(data: ProviderUsage | null, period: 'fiveHour' | 'sevenDay') {
-    if (!data) return null;
+export function averageLeft(accounts: Pick<Account, 'five' | 'week'>[], period: 'fiveHour' | 'sevenDay') {
     let total = 0;
     let count = 0;
-    for (const report of data.reports) {
-        const window = report[period];
-        if (!window) continue;
-        total += 100 - window.percent;
+    for (const account of accounts) {
+        const quota = account[period === 'fiveHour' ? 'five' : 'week'];
+        if (!quota) continue;
+        total += quota.left;
         count++;
     }
     return count ? percent(total / count) : null;

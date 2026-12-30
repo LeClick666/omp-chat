@@ -153,6 +153,7 @@ export function ChatWorkspace() {
     const rawSizes = panels.map(panel => savedSizes[panel.id] ?? 1);
     const totalSize = rawSizes.reduce((sum, size) => sum + size, 0) || 1;
     const sizes = rawSizes.map(size => size / totalSize * 100);
+    const squareGrid = panels.length === 4;
 
     useEffect(() => {
         if (!activeDrag) setDropPreview(null);
@@ -166,7 +167,7 @@ export function ChatWorkspace() {
 
     const placePanel = (id: string, position: DropPreview) => {
         if (position.targetId === id) return;
-        if (position.direction !== direction) setDirection(position.direction);
+        if (!squareGrid && position.direction !== direction) setDirection(position.direction);
         if (!position.targetId || position.side === 'append') {
             movePanel(id, null);
             return;
@@ -295,11 +296,12 @@ export function ChatWorkspace() {
             <IconPanelRight />
         </button>}
         <div ref={grid} className={`${styles.grid} ${direction === 'horizontal' ? styles.horizontal : styles.vertical}`}
-            data-layout-direction={direction}
+            data-layout-direction={squareGrid ? 'grid' : direction}
+            data-layout-grid={squareGrid || undefined}
             style={{
                 '--workspace-columns': String(Math.max(1, panels.length)),
-                gridTemplateColumns: direction === 'vertical' ? sizes.map(size => `${size}fr`).join(' ') : undefined,
-                gridTemplateRows: direction === 'horizontal' ? sizes.map(size => `${size}fr`).join(' ') : undefined,
+                gridTemplateColumns: !squareGrid && direction === 'vertical' ? sizes.map(size => `${size}fr`).join(' ') : undefined,
+                gridTemplateRows: !squareGrid && direction === 'horizontal' ? sizes.map(size => `${size}fr`).join(' ') : undefined,
             }}
             onDragEnter={updateDropPreview}
             onDragOver={updateDropPreview}
@@ -313,7 +315,7 @@ export function ChatWorkspace() {
                     dropSide={dropPreview?.targetId === panel.id && dropPreview.side !== 'append' ? dropPreview.side : undefined}
                     dropDirection={dropPreview?.targetId === panel.id ? dropPreview.direction : undefined}
                     dropPlacement={dropPreview?.targetId === panel.id ? dropPreview.placement : undefined} />
-                {index < panels.length - 1 && <button type="button" className={styles.resizeHandle}
+                {!squareGrid && index < panels.length - 1 && <button type="button" className={styles.resizeHandle}
                     aria-label={`Изменить размер между чатами ${index + 1} и ${index + 2}`}
                     aria-orientation={direction === 'vertical' ? 'vertical' : 'horizontal'}
                     aria-valuemin={18} aria-valuemax={82} aria-valuenow={Math.round(sizes[index])}

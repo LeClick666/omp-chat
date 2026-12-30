@@ -2,6 +2,8 @@ import { copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, symlink, writeFil
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const errorText = error => error instanceof Error ? error.message : String(error);
+
 // Both the desktop installer and the update worker build next to the active
 // version, never on top of it. Only a successful build moves the pointer.
 const [destination, archive, expected, repository] = process.argv.slice(2);
@@ -18,6 +20,18 @@ async function run(cwd, ...args) {
         env: { ...process.env, NODE_ENV: args[0] === 'install' ? 'development' : 'production' },
     });
     if (await child.exited !== 0) throw new Error('Не удалось установить зависимости или собрать OMP Chat.');
+}
+async function migrateWindowsShortcut(stage, base) {
+    if (process.platform !== 'win32') return;
+    const powershell = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const script = join(stage, 'scripts', 'update-shortcut.ps1');
+    try {
+        const child = Bun.spawn([powershell, '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass',
+            '-File', script, base, process.execPath], { stdout: 'inherit', stderr: 'inherit' });
+        if (await child.exited !== 0) throw new Error('PowerShell завершился с ошибкой.');
+    } catch (error) {
+        console.warn(`Не удалось обновить ярлык OMP Chat: ${errorText(error)}`);
+    }
 }
 
 // Only the already installed app needs the ZIP reader. The first run must
@@ -106,12 +120,16 @@ try {
     await run(stage, 'node_modules/vite/bin/vite.js', 'build', '--logLevel', 'warn');
     await copyFile(join(stage, 'assets/app.ico'), join(base, 'app.ico'));
     await copyFile(join(stage, 'public/icon.png'), join(base, 'icon.png'));
+    if (process.platform === 'win32') {
+        await copyFile(join(stage, 'scripts/tray.ps1'), join(base, 'tray.ps1'));
+    }
     // Keep a stable target for existing desktop shortcuts.
     const launcher = join(base, 'launch.mjs');
     await writeFile(launcher + '.new', await readFile(join(stage, 'scripts/launch.mjs')));
     await rename(launcher + '.new', launcher);
     await writeFile(next, JSON.stringify({ current: id, previous }));
     await rename(next, active);
+    await migrateWindowsShortcut(stage, base);
     console.log(`OMP Chat ${version} — готово за ${((performance.now() - started) / 1000).toFixed(1)} с.`);
 } catch (error) {
     await rm(next, { force: true });

@@ -71,8 +71,10 @@ function New-ChatShortcut {
         } else {
             $link = $shell.CreateShortcut($path)
         }
-        $link.TargetPath = $bun
-        $link.Arguments = '"' + $launcher + '"'
+        $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $tray = Join-Path $base 'tray.ps1'
+        $link.TargetPath = $powershell
+        $link.Arguments = '-NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $tray + '" -Bun "' + $bun + '"'
         $link.WorkingDirectory = $base
         $link.IconLocation = (Join-Path $base 'app.ico') + ',0'
         $link.Description = $description

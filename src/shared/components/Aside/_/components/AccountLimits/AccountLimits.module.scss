@@ -70,6 +70,13 @@
     h2 { font-size: 16px; font-weight: 600; letter-spacing: -.025em; line-height: 1.25; }
     p { margin: 6px 17px 12px; color: var(--text-second-color); font-size: 13px; line-height: 1.4; }
     [role='alert'] { color: var(--red-color); }
+    [role='status'] .restore {
+        padding: 0;
+        color: var(--text-color);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        &:hover { color: var(--text-second-color); }
+    }
 }
 
 .count, .plan {
@@ -137,17 +144,18 @@
     color: var(--text-second-color);
     .number, .limit b { color: inherit; }
     .number, .track { background: var(--line); }
-    .remove {
-        display: grid;
-        place-items: center;
-        flex: none;
-        width: 24px;
-        height: 24px;
-        margin-left: -2px;
-        border-radius: 50%;
-        color: inherit;
-        &:hover, &:focus-visible { background: var(--item-hover-color); color: var(--text-color); }
-    }
+}
+
+.remove {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    margin-left: -2px;
+    border-radius: 50%;
+    color: var(--text-second-color);
+    &:hover, &:focus-visible { background: var(--item-hover-color); color: var(--text-color); }
 }
 
 .number {

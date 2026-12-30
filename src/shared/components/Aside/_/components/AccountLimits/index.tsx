@@ -10,6 +10,23 @@ import styles from './AccountLimits.module.scss';
 
 const display = (left: number | null) => left === null ? '—' : `${left}%`;
 const ACCOUNT_HISTORY_KEY = 'omp:accountLimitsHistory';
+const HIDDEN_ACCOUNTS_KEY = 'omp:hiddenLimitAccounts';
+
+function readHiddenAccounts(): Set<string> {
+    try {
+        const saved = JSON.parse(localStorage.getItem(HIDDEN_ACCOUNTS_KEY) ?? '[]');
+        return new Set(Array.isArray(saved) ? saved.filter((key): key is string => typeof key === 'string') : []);
+    } catch {
+        return new Set();
+    }
+}
+
+function saveHiddenAccounts(hidden: Set<string>) {
+    try {
+        if (hidden.size) localStorage.setItem(HIDDEN_ACCOUNTS_KEY, JSON.stringify([...hidden]));
+        else localStorage.removeItem(HIDDEN_ACCOUNTS_KEY);
+    } catch { /* Keep the limits panel usable when storage is unavailable. */ }
+}
 
 function readAccountHistory(): AccountHistoryEntry[] {
     try {
@@ -97,11 +114,11 @@ function Accounts({ accounts, history, remove }: {
                         <span className={styles.plan} title={account.provider}>
                             {account.missing ? 'Сессия недоступна' : account.plan}
                         </span>
-                        {account.missing && <button type="button" className={styles.remove}
-                            aria-label={`Удалить ${account.name} из истории аккаунтов`} title="Удалить из истории"
+                        <button type="button" className={styles.remove}
+                            aria-label={`Убрать ${account.name} из списка лимитов`} title="Убрать из списка"
                             onClick={() => remove(account.key)}>
                             <IconClose size={14} fill="currentColor" />
-                        </button>}
+                        </button>
                     </div>
                     <Limit label="5 ч" quota={account.five} now={now} />
                     <Limit label="7 дн." quota={account.week} now={now} />
@@ -115,17 +132,22 @@ export function AccountLimits() {
     const { data, loading, failed, refresh } = useProviderUsage();
     const accounts = useMemo(() => data ? sortedAccounts(data) : [], [data]);
     const [history, setHistory] = useState(readAccountHistory);
+    const [hidden, setHidden] = useState(readHiddenAccounts);
+    const visibleAccounts = useMemo(() => accounts.filter(account => !hidden.has(account.key)), [accounts, hidden]);
+    const visibleHistory = useMemo(() => history.filter(account => !hidden.has(account.key)), [history, hidden]);
     const busy = !data && !failed;
-    const five = averageLeft(data, 'fiveHour');
-    const week = averageLeft(data, 'sevenDay');
-    const knownCount = useMemo(() => new Set([...history.map(account => account.key), ...accounts.map(account => account.key)]).size,
-        [history, accounts]);
+    const five = averageLeft(visibleAccounts, 'fiveHour');
+    const week = averageLeft(visibleAccounts, 'sevenDay');
+    const knownCount = useMemo(() => new Set([...visibleHistory.map(account => account.key), ...visibleAccounts.map(account => account.key)]).size,
+        [visibleHistory, visibleAccounts]);
+    const hiddenCount = useMemo(() => new Set([...history, ...accounts]
+        .filter(account => hidden.has(account.key)).map(account => account.key)).size, [history, accounts, hidden]);
     useEffect(() => {
-        const next = rememberAccounts(history, accounts);
+        const next = rememberAccounts(history, visibleAccounts);
         if (next === history) return;
         setHistory(next);
         saveAccountHistory(next);
-    }, [accounts, history]);
+    }, [visibleAccounts, history]);
     const id = useId();
     const trigger = useRef<HTMLButtonElement>(null);
     const panel = useRef<HTMLDivElement>(null);
@@ -144,8 +166,17 @@ export function AccountLimits() {
 
     function removeHistory(key: string) {
         const next = history.filter(account => account.key !== key);
+        const nextHidden = new Set(hidden);
+        nextHidden.add(key);
         setHistory(next);
+        setHidden(nextHidden);
         saveAccountHistory(next);
+        saveHiddenAccounts(nextHidden);
+    }
+    function restoreHidden() {
+        const next = new Set<string>();
+        setHidden(next);
+        saveHiddenAccounts(next);
     }
 
     return <>
@@ -175,8 +206,11 @@ export function AccountLimits() {
                     </button>
                 </header>
                 {failed && <p role="alert">Не удалось обновить лимиты.</p>}
-                {busy ? <AccountRows /> : knownCount ? <Accounts accounts={accounts} history={history} remove={removeHistory} /> : !failed &&
-                    <p role="status">OMP не передал данные о лимитах.</p>}
+                {busy ? <AccountRows /> : knownCount ? <Accounts accounts={visibleAccounts} history={visibleHistory} remove={removeHistory} />
+                    : !failed && (accounts.length || history.length)
+                        ? <p role="status">Аккаунты скрыты из списка. <button type="button" className={styles.restore}
+                            onClick={restoreHidden}>Показать скрытые ({hiddenCount})</button></p>
+                        : !failed && <p role="status">OMP не передал данные о лимитах.</p>}
             </>}
         </div>
     </>;
