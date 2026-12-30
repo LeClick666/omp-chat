@@ -23,7 +23,6 @@ export type ModalEntry = ModalOptions & {
 type ModalState = {
 	stack: ModalEntry[];
 	addModal: (content: ModalContent, options?: ModalOptions) => { id: string; close: () => void };
-	setDismissible: (id: string, dismissible: boolean) => void;
 	closeModal: (id: string) => void;
 	closeTop: () => void;
 	clear: () => void;
@@ -54,9 +53,6 @@ export const useModalStore = create<ModalState>((set, get) => ({
 			close: () => get().closeModal(id)
 		};
 	},
-	setDismissible: (id, dismissible) => set(state => ({
-		stack: state.stack.map(entry => entry.id === id ? { ...entry, dismissible } : entry),
-	})),
 	closeModal: (id) => {
 		const { stack } = get();
 		const idx = stack.findIndex((m) => m.id === id);
